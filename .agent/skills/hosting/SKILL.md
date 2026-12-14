@@ -1,17 +1,19 @@
 ---
 name: hosting
-description: Platform-specific deployment to Netlify, Vercel, Azure App Service, or SharePoint. Apply when deploying projects or creating deploy scripts.
-compatibility: Windows, PowerShell 7+, Node.js 18+ (for Netlify/Vercel CLI). Auto-installs platform CLIs if missing.
+description: Platform-specific deployment and safe domain/email diagnostics. Apply when deploying projects, creating deploy scripts, checking registration/hosting, screening mail routes, or analyzing supplied bounces.
+compatibility: Windows, PowerShell 7+ (deployment), PowerShell 5.1+/7+ (diagnostics), Node.js 18+ (deployment CLIs), Python 3.11+ (diagnostics). Auto-installs deployment CLIs if missing.
 ---
 
 # Hosting Skill
 
-Platform-specific deployment knowledge, command-line interface (CLI) tooling, and deploy script templates.
+Platform-specific deployment knowledge, command-line interface (CLI) tooling, deploy script templates, and safe bulk domain/email diagnostics.
 
 **References** (loaded on demand per platform):
 - `{platform}/SETUP.md` - Installation and authentication
 - `{platform}/UNINSTALL.md` - Removal
 - `{platform}/deploy_template.bat` + `deploy_template.ps1` - Deploy script templates
+- `domains/README.md` - Domain registration, registrar, public contacts, hosting, and passive URL technology diagnostics
+- `email/README.md` - Email syntax/routing screening and supplied delivery-failure diagnostics
 
 ## MUST-NOT-FORGET
 
@@ -19,6 +21,10 @@ Platform-specific deployment knowledge, command-line interface (CLI) tooling, an
 - Scripts must be self-contained: install missing tools before attempting deploy
 - Never hardcode absolute paths in generated scripts - use `$PSScriptRoot` and relative paths
 - Template placeholders (`{{...}}`) must ALL be replaced before script is functional
+- Never initiate SMTP, recipient enumeration, or catch-all probes; external-only mailbox status is `unknown`
+- Use direct resolve-validate-pin HTTP only; no proxies, private targets, or automatic `429` retry
+- Distinguish registration, DNS, visible network, origin, mailbox, and delivery evidence; never force a yes/no result
+- Preserve exact source JSON and sanitize spreadsheet display values separately
 
 ## Intent Lookup
 
@@ -30,6 +36,10 @@ Platform-specific deployment knowledge, command-line interface (CLI) tooling, an
 - **Create deploy scripts for team** -> Detection Order + template copy
 - **Set up CLI tools** -> `{platform}/SETUP.md`
 - **Remove CLI tools** -> `{platform}/UNINSTALL.md`
+- **Check domain registration / registrar / public contacts** -> `domains/README.md`
+- **Find visible hosting or URL technology** -> `domains/README.md`
+- **Screen email syntax or domain mail routing** -> `email/README.md`
+- **Analyze supplied bounce / undeliverable-mail evidence** -> `email/README.md`
 
 ## Platform Registry
 
@@ -38,6 +48,8 @@ Platform-specific deployment knowledge, command-line interface (CLI) tooling, an
 - **azure-app-service/** - Python/Node backends, Docker containers (Azure Platform as a Service)
 - **sharepoint-app-catalog/** - SharePoint Framework (SPFx) packages to SharePoint Online Site Collection App Catalog
 - **zola/** - Static site generator (build tool only, deploys via netlify or vercel)
+- **domains/** - Registration, registrar, public contacts, visible hosting, and passive URL technology diagnostics
+- **email/** - Address syntax, domain mail routing, and supplied delivery-failure diagnostics
 
 ## Subfolder Contents
 
@@ -48,6 +60,8 @@ Each platform subfolder contains:
 - `deploy_template.ps1` - Template: Install tools if missing, read config, build, deploy, verify
 
 Exception: `zola/` has no deploy templates (build tool, not a host).
+
+Diagnostic modules contain a Python CLI, an ASCII-only PowerShell wrapper, and a README with setup, contracts, limitations, and troubleshooting. Shared network and output policy is in `diagnostic_common.py`; runtime/test dependencies are in `requirements.txt`.
 
 ## Detection Order
 
@@ -100,9 +114,15 @@ Exception: Projects with existing `scripts/` folder convention keep scripts ther
 - **SharePoint Node version** - SPFx 1.20 REQUIRES Node.js 18.x. Node 20+ breaks the build silently
 - **Netlify `--site-name` only works for new sites** - For existing sites, use `netlify link` first or `--site-id`
 - **PowerShell `Unblock-File`** - Required after git clone on Windows (NTFS alternate data stream blocks execution)
+- **RDAP `404` ambiguity** - Only an authoritative registry `404` means `not_found`; missing bootstrap coverage means `unknown`
+- **Origin and mailbox uncertainty** - CDN/IP RDAP and MX routes do not prove application origin or mailbox existence
+- **SSRF and rate limits** - Diagnostic HTTP requires pinned public addresses and stops an origin after `429`; no automatic retry
+- **CSV injection** - Use `--excel` for spreadsheet display safety; exact JSON fields preserve source values
 
 ## When to Use
 
 - `/deploy` workflow references this skill for platform-specific commands
 - Agent creates `deploy.bat` + `deploy.ps1` from templates when missing
 - Templates are adapted to project (build command, site name, publish dir)
+- `domains/domain_tools.py` and `email/email_tools.py` accept bulk TXT/CSV input and CSV output
+- `domains/Invoke-DomainTools.ps1` and `email/Invoke-EmailTools.ps1` forward the same operations with named parameters

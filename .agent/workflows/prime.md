@@ -5,6 +5,16 @@ description: Prime context with workspace files
 
 # Prime Context Workflow
 
+**Goal**: Workspace context loaded: rules, tracking documents, and workspace scenario.
+
+**Why**: An agent without context repeats past mistakes and ignores project conventions.
+
+## MUST-NOT-FORGET
+
+- Skip `.md` files starting with `_` and all folders starting with `_` or `.tmp_`
+- Read agent rules before priority (`!`) documents
+- Final output is a single row: files read, code files, mode
+
 ## Step 1: Read Agent Rules
 
 Read all .md files in the agent rules folder:
@@ -21,17 +31,19 @@ find_by_name Pattern="!*.md" SearchDirectory="[WORKSPACE_FOLDER]" Type="file"
 ```
 Read each file found and **summarize key points internally** to better remember content.
 
-## Step 3: Find and Read Standard Documentation
+## Step 3: Find and Read Root Documentation
 
-Search for .md files NOT starting with "_" or "!":
+Search for .md files NOT starting with "_" or "!" at depth 1 (root documents only):
 ```
-find_by_name Pattern="*.md" SearchDirectory="[WORKSPACE_FOLDER]" Type="file" Excludes=["_*", "!*"]
+find_by_name Pattern="*.md" SearchDirectory="[WORKSPACE_FOLDER]" Type="file" Excludes=["_*", "!*"] MaxDepth=1
 ```
+
+Read the root documents found. Skip subfolders; their content is loaded only when a workflow or task explicitly needs it.
 
 ## Exclusions
 
 - Skip .md files starting with "_"
-- Skip ALL folders starting with "_" (task folders, archive, temp, tools, etc.)
+- Skip ALL folders starting with "_" or ".tmp_" (task folders, archive, temp, tools, rebuildable folders, etc.)
 
 ## Step 4: Detect Workspace Scenario
 

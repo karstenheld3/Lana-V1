@@ -17,7 +17,7 @@ Research domain for companies, financial reports, competitive analysis, market t
 ## Document Handling
 
 - **Mandatory PDF download**: Quarterly and annual reports MUST be downloaded and transcribed via source processing pipeline
-- For reports >50 pages: Transcribe fully via `@skills:llm-transcription` (batch mode, 12 workers). Use `<transcription_json>` tags to extract all financial tables without additional LLM calls.
+- For reports >50 pages: Transcribe fully via `@skills:llm-tools` transcription (batch mode, 12 workers). Use `<transcription_json>` tags to extract all financial tables without additional LLM calls.
 - Extract key data as structured JSON via grep of `<transcription_json>` tags: revenue, margins, guidance, segment breakdown
 - Download reports to `_DOWNLOADS_gitignore/`, store transcriptions (`report.md`) in `_SOURCES/`
 - For press releases and news: `read_url_content` or `@skills:ms-playwright-mcp` screenshot + transcribe

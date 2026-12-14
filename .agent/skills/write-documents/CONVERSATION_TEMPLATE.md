@@ -19,13 +19,15 @@
 - TERM PAIRS: Use `TRANSLATION_TERM_PAIRS` for consistent translation - CV-TR-05
 - DOUBLE LANGUAGE: Use `[ENGLISH] / [LOCAL]` in log summaries, key outcomes, status, todos - CV-TR-06
 - WEEKDAY VERIFICATION: When writing any weekday-date combination, ALWAYS verify via web search first. Never calculate mentally. Never contradict user's weekday without search proof - CV-DT-04
-- SEND EMAILS VIA PLAYWRIGHT GMAIL UI - NEVER use CLI tools to send (body encoding fails) - CV-EM-02
+- NEVER SEND - Agent drafts, user sends. Never click Send/Submit for email, WhatsApp, Signal, or forms - CV-EM-05
+- ALWAYS UNMASKED DATA - Never mask email addresses, names, or other data in drafts, History entries, or chat answers about this conversation. This is a conversation between humans and the recipient must see exact values - CV-EM-07
+- COMPOSE EMAILS VIA PLAYWRIGHT GMAIL UI (as draft) - NEVER use CLI tools (body encoding fails) - CV-EM-02
 - Email header format: `From: | To: | CC: | BCC: | Subject: | Reply-To: | Thread: | Message-ID:` - CV-EM-01
 - History heading format: `### YYYY-MM-DD HH:MM - Summary` - CV-ST-04
 - Log entry format: `- **YYYY-MM-DD HH:MM** - Main topic` with anchor to History - CV-ST-03
 - Todo format: `- **YYYY-MM-DD HH:MM** - Item - Deadline: YYYY-MM-DD, Status: TODO:[ACTION]/DONE` - CV-TD-01
 - Todo actions: `TODO:REPLY`, `TODO:REVIEW`, `TODO:PAY`, `TODO:PLAN`, `TODO:SCHEDULE_CALL` (web), `TODO:SCHEDULE_TRIP`, `TODO:SCHEDULE_MEETING` (in person) - CV-TD-02
-- Attachment folders: binaries in `Attachments_gitignore/YYYY-MM-DD_HH-MM_[Topic]/`, text files in `Attachments/YYYY-MM-DD_HH-MM_[Topic]/` - CV-AT-04, CV-AT-05
+- Attachment folders: binaries in `_attachments_gitignore/YYYY-MM-DD_HH-MM_[Topic]/`, transcripts and translations in `_attachments_markdown/YYYY-MM-DD_HH-MM_[Topic]/` - CV-AT-04, CV-AT-05
 - AUTO-TRANSCRIBE: When enabled, transcribe attachments via `/transcribe` (1 candidate, 120dpi, min-score=4.5) - CV-AT-03
 - URLs: Clickable Markdown links only in the "Links and shared documents" section - CV-LN-01. Plain full URLs everywhere else, including email bodies (Markdown link syntax is lost on copy/paste) - CV-LN-05
 - ALL LINKS ABSOLUTE: File paths, attachment references, and source links MUST be full absolute clickable paths. Never use relative paths or `...` abbreviations - CV-LN-04
@@ -36,9 +38,12 @@
 - CONSISTENCY ANCHORING: Analyze user's prior messages before first draft. Extract greeting/closing, sentence length, punctuation, discourse markers - CV-HM-02
 - SPELLING VARIANTS: Same word = same spelling every time. Track in SPELLING_VARIANTS - CV-HM-03
 - SENTENCE RHYTHM: Vary sentence length. No 3+ consecutive sentences of similar word count - CV-HM-05
-- QUESTIONS/CTA IN OWN PARAGRAPH: Every question and call-to-action in its own paragraph, separated by blank lines, labeled (Question:/Request:), fully self-contained - AP-CM-02
-- ACCOUNTABLE COMMITMENTS: Every commitment states action, deliverable, and timing - AP-CM-01
-- TIME PRECISION: Weekday + ISO date, HH:MM with timezone when scheduling; periods include year - AP-CM-03
+- QUESTIONS/CTA IN OWN PARAGRAPH: Every question and call-to-action in its own paragraph, separated by blank lines, labeled (Question:/Request:), fully self-contained - APAPL-CM-02
+- ACCOUNTABLE COMMITMENTS: Every commitment states action, deliverable, and timing - APAPL-CM-01
+- TIME PRECISION: Weekday + ISO date, HH:MM with timezone when scheduling; periods include year - APAPL-CM-03
+- ARCHIVE FILENAME: `CONVERSATION_[COUNTERPARTY]_ARCHIVE-[NN]_[YYYY-MM-DD]_to_[YYYY-MM-DD].md` - `[NN]` is a 2-digit sequence counter starting at `01`, dates are the covered Log/History date range - CV-AR-01
+- ARCHIVE SECTION: Main file has an `## Archives` heading, placed after `## Status` and before `### Todos and Deliverables`. One `### Archive [NN] - [YYYY-MM-DD] to [YYYY-MM-DD] ([Short Phase Name])` subsection per archive file, newest archive on top (reverse chronological, consistent with CV-DT-02). Each subsection has a relative Markdown link to the archive file, followed by 3-10 bullet points summarizing the archived milestones - CV-AR-02
+- ARCHIVE SPLIT PROCEDURE: Pick a cut datetime. Move every Log, History, and Todos entry dated before the cut into the archive file (keep its own Log/History/Todos headings and chronological order); keep entries at or after the cut in the main file. MUST-NOT-FORGET, Ignore Files, Translation Settings, Humanizing Settings, Links and shared documents, and Conversation Context sections stay in the main file only, never duplicated into the archive - CV-AR-03
 
 ## Ignore Files
 
@@ -66,6 +71,16 @@ Files matching these patterns should NOT be downloaded. If downloaded, delete th
 
 **Current**: [ACTIVE / AWAITING_RESPONSE / ON_HOLD / COMPLETED]
 
+## Archives
+
+### Archive 01 - 2026-01-01 to 2026-03-01 (Short Phase Name)
+
+[CONVERSATION_[COUNTERPARTY]_ARCHIVE-01_2026-01-01_to_2026-03-01.md](CONVERSATION_[COUNTERPARTY]_ARCHIVE-01_2026-01-01_to_2026-03-01.md)
+
+- Milestone 1 (YYYY-MM-DD)
+- Milestone 2 (YYYY-MM-DD)
+- Milestone 3 (YYYY-MM-DD)
+
 ### Todos and Deliverables
 
 - **2026-03-16 10:30** - DRAFT: Follow-up proposal to Jane - Status: TODO:REPLY
@@ -77,9 +92,9 @@ Files matching these patterns should NOT be downloaded. If downloaded, delete th
 - **2026-03-15 09:15** - Some websites to check
   - [Website Title](https://example.com)
 - **2026-03-17 14:30** - Document title
-  - [Document.pdf](Attachments_gitignore/2026-03-17_14-30_Topic/Document.pdf)
-  - [Document.md](Attachments/2026-03-17_14-30_Topic/Document.md) (transcription)
-  - [Document_en.md](Attachments/2026-03-17_14-30_Topic/Document_en.md) (translation)
+  - [Document.pdf](_attachments_gitignore/2026-03-17_14-30_Topic/Document.pdf)
+  - [Document.md](_attachments_markdown/2026-03-17_14-30_Topic/Document.md) (transcription)
+  - [Document_en.md](_attachments_markdown/2026-03-17_14-30_Topic/Document_en.md) (translation)
 
 ## Conversation Context
 
@@ -108,7 +123,7 @@ Files matching these patterns should NOT be downloaded. If downloaded, delete th
 - **2026-03-17 14:30** - Discussed Q2 timeline adjustments
   - Decision: Move milestone 2 to April 15
   - Action: Send updated document by Friday
-  - Attachment: [Doc.pdf](Attachments_gitignore/2026-03-17_14-30_Topic/Doc.pdf) | [Doc.md](Attachments/2026-03-17_14-30_Topic/Doc.md)
+  - Attachment: [Doc.pdf](_attachments_gitignore/2026-03-17_14-30_Topic/Doc.pdf) | [Doc.md](_attachments_markdown/2026-03-17_14-30_Topic/Doc.md)
   - [Email](#2026-03-17-1430---q2-timeline-discussion)
 - **2026-03-16 10:30** - DRAFT: Follow-up proposal to Jane
   - [Draft](#2026-03-16-1030---draft-follow-up-proposal-to-jane)

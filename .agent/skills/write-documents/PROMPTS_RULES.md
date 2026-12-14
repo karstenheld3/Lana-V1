@@ -2,7 +2,7 @@
 
 Rules for `_PROMPTS_[NN]-[Topic].md` files. Verifiable from the artifact alone.
 
-**Writing quality:** Apply `APAPALAN_RULES.md` to all prompt content. Key rules: AP-PR-07 (be specific), AP-BR-02 (sacrifice grammar for brevity), AP-ST-01 (goal first), AP-NM-01 (one name per concept).
+**Writing quality:** Apply `APAPALAN_RULES.md` to all prompt content. Key rules: APAPL-PR-07 (be specific), APAPL-BR-02 (sacrifice grammar for brevity), APAPL-ST-01 (goal first), APAPL-NM-01 (one name per concept).
 
 ## Rule Index
 
@@ -16,26 +16,27 @@ Format (FT)
 - PRMT-FT-07: Heading consistency - headings recommended (SHOULD); if used, all prompts MUST have headings
 - PRMT-FT-08: Optional execution frontmatter - YAML block at file start with execution hints
 - PRMT-FT-09: prompt_system frontmatter empty when user requests workflow independence
-- PRMT-FT-10: Prompt Marker inside fence in all sequences; with plan summary when using planning document
+- PRMT-FT-10: Prompt Marker with file ID inside fence in all sequences; with plan summary when using planning document
 
 Structure (ST)
 - PRMT-ST-01: Every prompt has an identifiable objective
-- PRMT-ST-02: Implementation prompts include constraints
+- PRMT-ST-02: Implementation prompts include constraints; mechanical constraints by reference to card 00 "Standing constraints"
 - PRMT-ST-03: Implementation prompts include verification criteria
-- PRMT-ST-04: One reasoning mode per prompt
-- PRMT-ST-05: Limit high-priority instructions to ~5-8 per prompt
+- PRMT-ST-04: Reasoning modes mixed in one prompt only within the run budget; each mode's output named
+- PRMT-ST-05: Numbered task items per prompt at or below the Items value of the model row; standing-constraint and protocol lines do not count
 
 Sequence (SQ)
 - PRMT-SQ-01: No contradiction between prompts
 - PRMT-SQ-02: Dependent prompts reference prior output explicitly
 - PRMT-SQ-03: Commentary documents expected state between prompts
-- PRMT-SQ-04: Interleaved verification prompts in sequences with 4+ implementation prompts
+- PRMT-SQ-04: Interleaved verification prompts after every checkpoint interval of implementation prompts with judgement output, plus a final checkpoint per file
+- PRMT-SQ-05: Final prompt requires clickable summary artifact list with heading, what was done / file contents, and clickable links with descriptions
 
 Content (CT)
 - PRMT-CT-01: Objectives are specific and verifiable
 - PRMT-CT-02: Constraints state what NOT to do
 - PRMT-CT-03: Verification criteria are observable or machine-checkable
-- PRMT-CT-04: No micromanaged implementation steps as objectives
+- PRMT-CT-04: No micromanaged implementation steps as objectives; deterministic steps name the exact script call
 - PRMT-CT-05: Precision over token savings (APAPALAN priority order)
 - PRMT-CT-06: Signal redundancy preserved (MECT deliberate redundancy)
 - PRMT-CT-07: Examples over descriptions for format and behavior
@@ -50,10 +51,12 @@ Content (CT)
 Self-Contained (SC)
 - PRMT-SC-01: Self-contained opening — context-loading directive, "treat earlier conversation as compacted", step identifier
 - PRMT-SC-02: No conversation dependency — no "the previous step" or "as discussed above" without naming where output lives in a file
-- PRMT-SC-03: Idempotency constraint — implementation prompts must include idempotency constraint
-- PRMT-SC-04: Chain length limit — sequences under 6 steps; longer workflows split into sub-chains with checkpoints
-- PRMT-SC-05: Effort and model specification — frontmatter must specify intended_model, context_window_size, effort level; prompts scoped to effort budget
+- PRMT-SC-03: Each implementation prompt starts with `prompt-protocol.py start` and ends with `prompt-protocol.py end` (two calls)
+- PRMT-SC-04: Chain length limit — max 10 implementation prompts per file (verification checkpoints do not count); longer sequences continue in the next numbered prompts file
+- PRMT-SC-05: Prompt file name uses the topic and a 2-digit sequence number; card 00 is `__CARD_00-Rules.md`
 - PRMT-SC-06: Planning document reference — prompt sequences from planning documents must reference the document by filename and step ID
+- PRMT-SC-07: `start` guards: session anchor, step open, prior artifacts; `end` guards: step marked, progress appended, commit created
+- PRMT-SC-08: `start` outputs DATA findings and never_again lines; `end` outputs DATA unrelated_changes
 
 Execution (EX)
 - PRMT-EX-01: One prompt per turn - prompts are never concatenated into a single model submission
@@ -61,29 +64,33 @@ Execution (EX)
 - PRMT-EX-03: Execution authority - prompts in _PROMPTS_*.md files carry implicit execution authority, agent must complete without asking for confirmation
 
 Hang Safety (HS)
-- PRMT-HS-01: Hang-safety clause required in implementation prompts
-- PRMT-HS-02: Banned command list must be project-specific
-- PRMT-HS-03: Time caps on all command executions
-- PRMT-HS-04: On-cap behavior: kill, record, continue
-- PRMT-HS-05: Process cleanup after command execution
-- PRMT-HS-06: No interactive commands (stdin, pager, key wait, 2>&1 blocking)
+- PRMT-HS-01: One-line hang-safety clause required in implementation prompts
+- PRMT-HS-02: Banned command list must be project-specific (in the robustness card)
+- PRMT-HS-03: Expected runtimes for command executions (in the robustness card); no time limit on any command
+- PRMT-HS-04: Hang handling is not restated in prompts (generic rule + runtime-check line)
+- PRMT-HS-05: Process cleanup is not restated in prompts (runner kills the whole tree)
+- PRMT-HS-06: No interactive commands (stdin, pager, key wait, confirmation prompt, 2>&1 blocking)
 - PRMT-HS-07: Verification names specific test files and residual sweeps
 - PRMT-HS-08: Prior-step verification for dependent prompts
 - PRMT-HS-09: Targeted test scope — specific test files during implementation, full suite only in final verification
 - PRMT-HS-10: Spec-code consistency check in Verify when prompt changes code with associated spec
+- PRMT-HS-11: Agent tool limits copied verbatim into the robustness card; prompts reference the card, never restate token numbers
 
 Robustness (RB)
 - PRMT-RB-01: Findings card designated for the sequence
-- PRMT-RB-02: Findings-card directive in every implementation prompt
+- PRMT-RB-02: Findings card named in card 00; no per-prompt directive line
 - PRMT-RB-03: Findings card read at prompt startup for unresolved entries
 - PRMT-RB-04: Glitches filed in findings card before end-of-prompt commit
 - PRMT-RB-05: Glitch entry format: what, expected, actual, root cause, resolution, prevention
 - PRMT-RB-06: Card system end-of-prompt protocol includes findings-card update step
+- PRMT-RB-07: Session PROBLEMS.md records deferred problems and prompts stopped by a repeated failure
+- PRMT-RB-08: Fails card designated; exactly one runtime-check line per implementation prompt
 
 Naming (NM)
 - PRMT-NM-01: Filename follows `_PROMPTS_[NN]-[Topic].md` pattern
 - PRMT-NM-02: Topic is CamelCase description of purpose
 - PRMT-NM-03: [NN] is zero-padded sequence number starting at 01, enforcing execution order across multiple files
+- PRMT-NM-04: Topic contains domain prefix ensuring [NN]-[Topic] uniqueness across session; topic under 30 chars
 
 ## PRMT-FT-01: Leading Fence Required
 
@@ -342,7 +349,7 @@ Fix the validateToken middleware so expired JWTs return 401 instead of crashing 
 
 ## PRMT-ST-02: Constraints for Implementation
 
-Prompts that modify files, install packages, or change configuration must include constraints (what not to do).
+Prompts that modify files, install packages, or change configuration must include constraints (what not to do). Mechanical constraints (file scope, hang safety, runtime check, agent tool limits, filing) are referenced from card 00 "Standing constraints"; task-specific constraints stay in the prompt.
 
 **BAD** (no boundaries):
 `````markdown
@@ -351,12 +358,27 @@ Add user authentication to the API.
 ```
 `````
 
-**GOOD:**
+**GOOD** (card 00 "Standing constraints"):
+`````markdown
+## Standing constraints
+
+Every implementation prompt that names this section obeys these lines:
+- All file operations stay within the prompt's declared working folder unless an absolute path outside it is named in the prompt
+- Re-running a prompt must not corrupt state or waste cost: `prompt-protocol.py start` stops a done step; skip outputs that exist and pass their check
+- Hang safety: commands per `agent-behavior.md` Terminal Hang Prevention (supervised runner); bans and expected runtimes per `_agentwork/__CARD_[TOPIC]-Robustness.md`
+- Runtime check: read the "Never again" lines from the `start` output (`DATA: never_again`); before each command state the expected seconds; end a command only on a hang verdict; on `OVERRUN`, `KILLED` or `ERROR` write a Fails card entry in `_agentwork/__CARD_[TOPIC]-Fails.md` at once and continue (a finished command is never re-run); same failure twice in one prompt: stop with a PROBLEMS.md entry naming the Fails entry ID
+- Agent tool limits: see `_agentwork/__CARD_[TOPIC]-Robustness.md` section "Agent tool limits"; one section per tool call
+- Filing: command failure or hang → Fails card; other glitch → `_agentwork/__CARD_[TOPIC]-Findings.md` (six fields, PRMT-RB-05) before the `end` call; prompt stopped → PROBLEMS.md entry naming the card entry
+`````
+
+**GOOD** (implementation prompt constraints):
 `````markdown
 ```
 Add JWT authentication to the Express API.
 
 Constraints:
+- Execute without asking for confirmation
+- Standing constraints: __CARD_00-Rules.md section "Standing constraints"
 - No new npm dependencies (use existing jsonwebtoken package)
 - Do not modify the database schema
 - Do not change the existing /health endpoint
@@ -383,13 +405,13 @@ Verify: Run `pnpm test:payments`. All tests pass. Order total for a 100 EUR item
 ```
 `````
 
-## PRMT-ST-04: One Reasoning Mode Per Prompt
+## PRMT-ST-04: Reasoning Modes Within Run Budget
 
-Each prompt should perform one type of cognitive work. Mixing modes degrades quality because the model has no signal which role it is playing.
+Mix reasoning modes in one prompt only when the combined load fits one run budget (PRMT-SC-05, PRMT-SC-07, `PROMPTS_GUIDES.md` Sections 1f, 1g). Otherwise split: one reasoning mode per prompt. When modes are mixed, the prompt names the output of each mode (e.g., the research result file the implementation step reads), so the model knows which role it plays at each point.
 
 Reasoning modes: research, analysis, planning, implementation, testing, formatting, review.
 
-**BAD** (research + implement + test in one prompt):
+**BAD** (research + implement + test in one sentence, no named outputs, no budget check):
 `````markdown
 ```
 Research the best auth library for Express, implement it, and write tests.
@@ -417,11 +439,13 @@ Write tests for the authentication endpoints. Cover: valid login, invalid creden
 ```
 `````
 
-## PRMT-ST-05: Instruction Density Limit
+## PRMT-ST-05: Task Item Density Limit
 
-Practitioner heuristic: limit each prompt to ~5-8 high-priority rules or instructions. Beyond that, the model tends to skip items in the middle of long lists (lost-in-the-middle effect). The exact threshold varies by model and task.
+Limit each implementation prompt to the Items value of the `intended_model` row in `MODEL_INVENTORY.md`: numbered task items the model completes without skips. Standing-constraint and protocol lines do not count. Beyond that, the model skips items in the middle of long lists (lost-in-the-middle effect). Model not listed: Items 4 (`PROMPTS_GUIDES.md` Section 1g step 1).
 
-**BAD** (12 constraints in one prompt):
+Verifiable from artifact: count numbered task items per implementation prompt; standing-constraint and protocol lines do not count.
+
+**BAD** (12 constraints in one prompt, above every Items value):
 `````markdown
 ```
 Build the dashboard.
@@ -569,11 +593,11 @@ Verification criteria must be observable (you can see the result) or machine-che
 
 **This rule takes precedence over PRMT-CT-05.** Precision tokens go into objectives, constraints, and verification criteria — never into implementation commands. Commands are acceptable only in `Verify:` sections (PRMT-CT-03). Commands in the prompt body = micromanagement.
 
-The objective describes the desired outcome, not the steps to get there. The agent determines implementation.
+The objective describes the desired outcome, not the steps to get there. The agent determines implementation. Exception: a deterministic step names its exact script call, e.g. `prompt-protocol.py start ...`; CT-04 applies to judgement work, not to these protocol calls.
 
 **BAD:** "Open auth.ts, find line 42, change the timeout from 30 to 60"
 
-**BAD:** Embedding `git stash push -m "..."` or `python evals/runner.py --scripted` in the objective. These are implementation steps the agent can derive from the objective.
+**BAD:** "Implement `calculateDiscount` by first checking if `customerType === 'vip'`, then applying a 20% discount, otherwise return the original price." This dictates how to write a function the agent must design.
 
 **GOOD:** "The auth token expires too quickly for long-running API operations. Increase the token TTL to 60 seconds"
 
@@ -638,7 +662,7 @@ The GOOD prompt repeats "rate limiter" three times. Each repetition anchors the 
 
 ## PRMT-CT-07: Examples Over Descriptions for Format and Behavior
 
-When a prompt must produce output in a specific format, show one example instead of describing the format in prose. AP-BR-05 (show format over describing format) applies directly. Examples are simultaneously more precise AND more token-efficient than descriptions.
+When a prompt must produce output in a specific format, show one example instead of describing the format in prose. APAPL-BR-05 (show format over describing format) applies directly. Examples are simultaneously more precise AND more token-efficient than descriptions.
 
 **BAD** (describes format - 45 tokens, still ambiguous):
 `````markdown
@@ -722,7 +746,7 @@ PromptSystemV4.5/ to [AGENT_FOLDER]/
 ```
 `````
 
-This aligns with `agent-behavior.md` "Prompt Templates in NOTES.md" which requires standalone lines for workflow calls in fenced prompt blocks.
+This aligns with `promptsystem-workflows.md` "Prompt Templates in NOTES.md" which requires standalone lines for workflow calls in fenced prompt blocks.
 
 ## PRMT-CT-09: Formatting Discipline Inside Fences
 
@@ -830,14 +854,14 @@ An optional YAML block at the very top of the file (before any Commentary or Ope
 **Supported keys:**
 - `intended_model`: Model identifier (e.g., `claude-sonnet-4-5`, `gpt-4o`)
 - `context_window_size`: Context window size (e.g., `200k`, `128k`, `1M`)
-- `effort`: Effort level (`low` | `medium` | `high` | `extra-high`)
+- `effort`: Effort level (`low` | `medium` | `high` | `extra-high` | `max`), matching the Efforts codes `L M H X MX` in `MODEL_INVENTORY.md`
 - `prompt_system`: Prompt system identifier (e.g., `IPPS`)
 
 **Rules:**
 1. If present, frontmatter MUST be the first content in the file (no blank lines before opening `---`)
 2. Only one frontmatter block allowed (at file start only)
 3. Frontmatter is never sent to the model
-4. Frontmatter is OPTIONAL - omit entirely if no execution hints needed
+4. Frontmatter is OPTIONAL only for single-prompt, model-agnostic files; multi-prompt files MUST include it (PRMT-SC-05)
 5. Unknown keys are ignored by the parser (forward compatibility)
 6. If user explicitly requests prompt system independence, `prompt_system` MUST be empty or omitted. This signals that prompts do not depend on any specific workflow ecosystem.
 
@@ -896,9 +920,9 @@ Second prompt.
 
 ## PRMT-FT-10: Prompt Marker
 
-Every prompt in a prompt file MUST include a Prompt Marker as the first line inside each prompt's fence. The marker shows the current prompt number and total prompt count in zero-padded format: `Human Readable Prefix [ NN / NN ]`, followed by a summary of the prompt's purpose.
+Every prompt in a prompt file MUST include a Prompt Marker as the first line inside each prompt's fence. The marker identifies the source file, shows the current prompt number and total prompt count in zero-padded format, and summarizes the prompt's purpose.
 
-The summary matches the heading text. The marker format is: `Human Readable Prefix [ NN / NN ] - [brief summary]` where the prefix is a short human-readable label (max 4 words) describing the prompt sequence topic. When the prompt sequence is derived from a planning document (STRUT, TASKS, IMPL per PRMT-SC-06), the summary MUST include plan phase/step references: `Human Readable Prefix [ NN / NN ] - [plan step ID] [brief summary]`. Without a planning document, the summary is the heading text: `Human Readable Prefix [ NN / NN ] - [brief summary]`. The summary gives the model the same orientation the heading gives the human reader.
+The marker format is: `[NN]-[Topic] [ NN / NN ] - [brief summary]` where `[NN]-[Topic]` is the file identifier derived from the filename `_PROMPTS_[NN]-[Topic].md`. This ensures every prompt is traceable to its source file. When the prompt sequence is derived from a planning document (STRUT, TASKS, IMPL per PRMT-SC-06), the summary MUST include plan phase/step references: `[NN]-[Topic] [ NN / NN ] - [plan step ID] [brief summary]`. Without a planning document, the summary is the heading text: `[NN]-[Topic] [ NN / NN ] - [brief summary]`. The summary gives the model the same orientation the heading gives the human reader.
 
 The marker goes inside the fence, as the first line of prompt content, followed by an empty line before the self-contained opening:
 
@@ -906,7 +930,7 @@ The marker goes inside the fence, as the first line of prompt content, followed 
 ## Prompt 1 - Analyze requirements
 
 ```
-Setup API Module [ 01 / 05 ] - Analyze requirements
+01-SetupApiModule [ 01 / 05 ] - Analyze requirements
 
 Read `__CARD_00-Rules.md`...
 ```
@@ -915,22 +939,22 @@ Read `__CARD_00-Rules.md`...
 There is no minimum prompt count threshold. The marker is required for all sequences, including single-prompt files.
 
 **Rules:**
-1. Zero-padded to match the width of the total count (e.g., 5 prompts → 2 digits, 23 prompts → 2 digits, 100+ → 3 digits)
-2. Total count is the number of prompts in the file, not the number of STRUT steps
-3. If the file uses sub-chains with checkpoints (PRMT-SC-04), the total count is the number of prompts in the current sub-chain file
+1. Zero-padded to match the width of the total count (e.g., 5 prompts → 2 digits, 12 prompts → 2 digits)
+2. Total count is the number of prompts in the file (implementation prompts plus verification checkpoints), not the number of STRUT steps
+3. If the sequence continues across files (PRMT-SC-04), the total count is the number of prompts in the current file
 4. The marker appears inside the fence as first line of prompt content — the model sees it for progress tracking
 5. The marker is updated when prompts are added or removed
-6. The marker line MUST include a summary: `Human Readable Prefix [ NN / NN ] - [brief summary]`. The summary matches the heading text
-7. When using a planning document (PRMT-SC-06), the summary MUST include plan phase/step references: `Human Readable Prefix [ NN / NN ] - [plan step ID] [brief summary]`
+6. The marker line MUST include a summary: `[NN]-[Topic] [ NN / NN ] - [brief summary]`. The summary matches the heading text
+7. When using a planning document (PRMT-SC-06), the summary MUST include plan phase/step references: `[NN]-[Topic] [ NN / NN ] - [plan step ID] [brief summary]`
 8. An empty line MUST follow the marker line, separating it from the prompt content (self-contained opening)
-9. The marker prefix is a short human-readable label (max 4 words), not the literal word 'Prompt'. Derive from the task domain, planning document, or filename topic. Examples: `Setup API Module`, `Security Fix`, `Write Prompts Workflow`. When no clear topic is available, use a concise descriptive label.
+9. The marker prefix is the file identifier `[NN]-[Topic]` from the filename `_PROMPTS_[NN]-[Topic].md`. This identifies the source file unambiguously — every prompt is traceable to its origin file. The file identifier is used verbatim from the filename; do not abbreviate, rephrase, or replace with a topic label. Examples: `01-SetupProject`, `05-WlSegment-S1-Inheritors`, `01-PreflightAndMomentGate`
 
 **GOOD** (5-prompt sequence with markers and summary inside fence, no planning document):
 `````markdown
 ## Prompt 1 - Analyze requirements
 
 ```
-Setup API Module [ 01 / 05 ] - Analyze requirements
+01-SetupApiModule [ 01 / 05 ] - Analyze requirements
 
 Read `__CARD_00-Rules.md`...
 ```
@@ -940,7 +964,7 @@ Read `__CARD_00-Rules.md`...
 ## Prompt 2 - Implement module
 
 ```
-Setup API Module [ 02 / 05 ] - Implement module
+01-SetupApiModule [ 02 / 05 ] - Implement module
 
 Read `__CARD_00-Rules.md`...
 ```
@@ -951,7 +975,7 @@ Read `__CARD_00-Rules.md`...
 ## Prompt 1 - P4-S1 U10 stage A: untrusted-content delimiters in specs
 
 ```
-Security Fix [ 01 / 05 ] - P4-S1 U10 stage A: untrusted-content delimiters in specs
+01-SecurityFix [ 01 / 05 ] - P4-S1 U10 stage A: untrusted-content delimiters in specs
 
 Read `__CARD_00-Rules.md`...
 ```
@@ -961,7 +985,7 @@ Read `__CARD_00-Rules.md`...
 ## Prompt 2 - P4-S2 U10 stage B-C: renderToolResult, wrapped tools, commit
 
 ```
-Security Fix [ 02 / 05 ] - P4-S2 U10 stage B-C: renderToolResult, wrapped tools, commit
+01-SecurityFix [ 02 / 05 ] - P4-S2 U10 stage B-C: renderToolResult, wrapped tools, commit
 
 Read `__CARD_00-Rules.md`...
 ```
@@ -972,7 +996,7 @@ Read `__CARD_00-Rules.md`...
 ## Prompt 1 - P4-S1 U10 stage A: untrusted-content delimiters in specs
 
 ```
-Security Fix [ 01 / 05 ]
+01-SecurityFix [ 01 / 05 ]
 
 Read `__CARD_00-Rules.md`...
 ```
@@ -983,7 +1007,7 @@ Read `__CARD_00-Rules.md`...
 ## Prompt 1 - Analyze requirements
 
 ```
-Setup API Module [ 01 / 05 ]
+01-SetupApiModule [ 01 / 05 ]
 
 Read `__CARD_00-Rules.md`...
 ```
@@ -1000,9 +1024,20 @@ Read `__CARD_00-Rules.md`...
 
 **BAD** (marker in heading instead of inside fence):
 `````markdown
-## Setup API Module [ 01 / 05 ] - Analyze requirements
+## 01-SetupApiModule [ 01 / 05 ] - Analyze requirements
 
 ```
+Read `__CARD_00-Rules.md`...
+```
+`````
+
+**BAD** (generic topic label instead of file identifier — cannot trace to source file):
+`````markdown
+## Prompt 1 - Analyze requirements
+
+```
+Setup API Module [ 01 / 05 ] - Analyze requirements
+
 Read `__CARD_00-Rules.md`...
 ```
 `````
@@ -1114,7 +1149,45 @@ The Topic in the filename describes the prompts file purpose, not the project or
 
 **GOOD:** `_PROMPTS_01-SetupProject.md`, `_PROMPTS_02-MigrateAuth.md`
 
-When a chain is split into sub-chains (PRMT-SC-04), each sub-chain file gets its own number in the same sequence: `_PROMPTS_01-ImplCore.md`, `_PROMPTS_02-ImplAuth.md`, `_PROMPTS_03-Verify.md`.
+When a sequence continues across files (PRMT-SC-04), each file gets its own number in the same sequence: `_PROMPTS_01-ImplCore.md`, `_PROMPTS_02-ImplAuth.md`, `_PROMPTS_03-Verify.md`.
+
+## PRMT-NM-04: Topic Uniqueness and Brevity
+
+The `[Topic]` MUST ensure the file identifier `[NN]-[Topic]` is unique across all `_PROMPTS_*.md` files in the same session. `[NN]` is only unique within one folder — across approaches or sub-folders, multiple files share the same `[NN]`. The `[Topic]` is the cross-folder disambiguator.
+
+Topic structure: `[DomainShort]-[Purpose]`
+
+- [DomainShort]: 2-8 CamelCase chars, abbreviated from the STRUT topic, approach name, or session topic. Chosen when the first prompts file for an approach is created and reused for all subsequent files in that approach. Distinct across approaches in the same session.
+- [Purpose]: short CamelCase description of what the prompts do (max 20 chars). Describes the work, not STRUT step IDs.
+- Total `[Topic]`: under 30 chars. Abbreviate words if needed, keeping them recognizable. Prefer 2-3 word topics over longer descriptions.
+- Uniqueness check: before writing, scan the session folder and sibling approach folders for existing `_PROMPTS_*.md` files. If any has the same `[NN]`, the `[Topic]` MUST differ in `[DomainShort]` or `[Purpose]`.
+
+The domain prefix makes the prompt marker self-identifying: when a marker appears in an execution log or conversation, the folder context is lost, but `[DomainShort]` reveals which approach it belongs to.
+
+**GOOD** (unique across approaches, short topics):
+```
+_PROMPTS_01-WlSeg-Preflight.md       → marker: 01-WlSeg-Preflight [ 01 / 04 ]
+_PROMPTS_05-WlSeg-S1-Inheritors.md  → marker: 05-WlSeg-S1-Inheritors [ 01 / 06 ]
+_PROMPTS_01-Mmnts-Preflight.md      → marker: 01-Mmnts-Preflight [ 01 / 06 ]
+_PROMPTS_01-FnStk-Preflight.md      → marker: 01-FnStk-Preflight [ 01 / 07 ]
+```
+
+**BAD** (no domain prefix — ambiguous across approaches):
+```
+_PROMPTS_01-PreflightAndMomentGate.md  → cannot distinguish from other approaches' preflight
+_PROMPTS_01-P1-Preflight.md            → cannot distinguish from other approaches' preflight
+```
+
+**BAD** (domain prefix too long — wastes marker space):
+```
+_PROMPTS_01-WlSegment-Baseline-GatherTranscribeExtract.md  → 40-char topic, marker too long
+```
+
+**BAD** (same domain prefix across different approaches):
+```
+_PROMPTS_01-Preflight.md  (in T01 folder)
+_PROMPTS_01-Preflight.md  (in T02 folder)  → same [NN]-[Topic], not unique
+```
 
 ## PRMT-SC-01: Self-Contained Opening
 
@@ -1173,50 +1246,43 @@ Implement the database schema defined in `_INFO_DatabaseDesign.md` section 2. Cr
 ```
 `````
 
-## PRMT-SC-03: Idempotency Constraint
+## PRMT-SC-03: Start and End Calls
 
-Implementation prompts (prompts that modify files, install packages, or change configuration) must include an idempotency constraint in the Constraints section. The constraint states that re-running the prompt must not corrupt state, duplicate work, or waste cost.
+Each implementation prompt starts with `prompt-protocol.py start` and ends with `prompt-protocol.py end` (two calls). The `start` call opens the step, checks prior artifacts and the "Never again" list, and returns `DATA:` findings and `never_again` lines. The `end` call marks the step done, appends progress, creates the commit, and returns `DATA:` unrelated_changes. Idempotency is enforced by the protocol: `start` stops a done step and the agent skips outputs that exist and pass their check.
 
-The idempotency constraint is a negative constraint (PRMT-CT-02) that prevents a specific failure class: partial execution followed by re-run producing inconsistent state.
+Verifiable from artifact: every implementation prompt contains exactly one `prompt-protocol.py start` line and one `prompt-protocol.py end` line.
 
-Verifiable from artifact: check the Constraints section of each implementation prompt for an idempotency statement. Research or analysis prompts (no file modifications) are exempt.
-
-**BAD** (implementation prompt without idempotency constraint):
+**BAD** (no protocol calls):
 `````markdown
 ```
 Read `__CARD_00-Rules.md`. Treat earlier conversation as compacted. Step P2-S1.
 
 Create the user model in `src/models/user.ts` with fields: id, email, name, created_at.
-
-Constraints:
-- Do not modify the existing database connection file
-- Use TypeScript strict mode
 ```
 `````
 
-**GOOD** (idempotency constraint present):
+**GOOD** (start and end calls):
 `````markdown
 ```
-Read `__CARD_00-Rules.md`. Treat earlier conversation as compacted. Step P2-S1.
+prompt-protocol.py start --session-folder [SESSION_FOLDER] --working-folder [WORKING_FOLDER] --step P2-S1 --prompt-file _PROMPTS_01-Auth.md --card __CARD_01-Robustness.md
+
+Read `__CARD_00-Rules.md`. Treat earlier conversation as compacted.
 
 Create the user model in `src/models/user.ts` with fields: id, email, name, created_at.
 
-Constraints:
-- Do not modify the existing database connection file
-- Use TypeScript strict mode
-- Re-running this prompt must not corrupt state or waste cost: if `src/models/user.ts` already exists and passes validation, skip creation
+prompt-protocol.py end --session-folder [SESSION_FOLDER] --working-folder [WORKING_FOLDER] --step P2-S1 --prompt-file _PROMPTS_01-Auth.md
 ```
 `````
 
 ## PRMT-SC-04: Chain Length Limit
 
-Prompt sequences must stay under 6 steps. For longer workflows, split into sub-chains with checkpoints between them. Each sub-chain completes, commits, and the next sub-chain starts fresh with its own self-contained opening.
+A prompts file holds max 10 implementation prompts. Verification checkpoints (PRMT-SQ-04) do not count. Longer sequences continue in the next numbered prompts file (PRMT-NM-03). Each file ends with its final checkpoint and a commit; the next file starts with its own self-contained opening.
 
-Error rates compound across steps. A 5% per-step error rate yields 14% end-to-end failure at 3 steps, 26% at 6 steps, 40% at 10 steps. Keeping sequences under 6 steps limits the blast radius of a single step failure.
+Rationale: Error rates compound only across unchecked steps. Verification checkpoints find and fix glitches before later prompts build on them, so reliability depends on per-prompt load (PRMT-SC-05, PRMT-SC-07) and checkpoint interval, not on chain length. The 10-prompt limit keeps files reviewable and limits a restart to one file. Fill a file up to 10 implementation prompts before starting the next file; many short files add context loading and checkpoint overhead without reliability gain.
 
-Verifiable from artifact: count the number of prompts (fenced blocks separated by `---`) in the file. If the count exceeds 6, check whether the file is explicitly documented as a sub-chain with a checkpoint reference to the next sub-chain.
+Verifiable from artifact: count implementation prompts (fenced blocks separated by `---`, excluding `## Verification Checkpoint N` blocks) in the file. Count above 10 = violation. A file that ends below 10 implementation prompts while the next file of the same sequence exists = fragmentation finding.
 
-**BAD** (10-prompt sequence with no sub-chain structure):
+**BAD** (12 implementation prompts in one file, no checkpoints):
 `````markdown
 ## Prompt 1 - Analyze
 ```
@@ -1267,11 +1333,21 @@ Verifiable from artifact: count the number of prompts (fenced blocks separated b
 ```
 ...
 ```
+---
+## Prompt 11 - Update docs
+```
+...
+```
+---
+## Prompt 12 - Release notes
+```
+...
+```
 `````
 
-**GOOD** (sub-chain with checkpoint, under 6 steps):
+**GOOD** (file 1 of 2, continuation in the next numbered file):
 `````markdown
-<!-- Sub-chain 1 of 2: Setup and implementation. Checkpoint after Prompt 4 commits. Sub-chain 2 starts fresh. -->
+<!-- File 1 of 2 `_PROMPTS_01-ImplCore.md`: implementation prompts 1-10 with checkpoints per Items (prompts 5-10 omitted here). Final checkpoint and commit; `_PROMPTS_02-ImplRelease.md` continues with implementation prompts 11-12. -->
 
 ## Prompt 1 - Analyze requirements
 ```
@@ -1294,43 +1370,22 @@ Verifiable from artifact: count the number of prompts (fenced blocks separated b
 ```
 `````
 
-## PRMT-SC-05: Effort and Model Specification
+## PRMT-SC-05: Prompt File Name and Card 00
 
-Prompt file frontmatter must specify `intended_model`, `context_window_size`, and `effort` level. The effort level determines the practical scope of each prompt: at low effort, each prompt must be tightly scoped (one file, one edit); at high effort, a single prompt can handle multi-file analysis and implementation.
+Prompt file names follow `_PROMPTS_[NN]-[Topic].md` with a 2-digit sequence number and a CamelCase topic. Card 00 is `__CARD_00-Rules.md` and holds the standing constraints referenced by every implementation prompt.
 
-The prompt count must match the effort budget. A task that requires 8 prompts at low effort may require 2 prompts at high effort. Mismatched effort and prompt count produces either overloaded prompts (low effort, too many steps) or underutilized prompts (high effort, unnecessary fragmentation).
+Verifiable from artifact: filename matches `_PROMPTS_[NN]-[Topic].md`; card 00 file is `__CARD_00-Rules.md`.
 
-Verifiable from artifact: check frontmatter for `intended_model`, `context_window_size`, and `effort` keys. Check that prompt count is consistent with the effort level (low effort = more prompts, high effort = fewer prompts).
-
-**BAD** (no effort specification, prompt count mismatch):
+**BAD** (filename and card 00 do not match conventions):
 `````markdown
----
-intended_model: claude-sonnet-4-5
-context_window_size: 200k
-prompt_system: IPPS
----
-
-## Prompt 1 - Do everything
-```
-Analyze the codebase, design the schema, implement all models, write all tests, and deploy.
-```
+prompts.md
+__CARD_Rules.md
 `````
 
-**GOOD** (effort specified, prompt count matches):
+**GOOD**:
 `````markdown
----
-intended_model: claude-sonnet-4-5
-context_window_size: 200k
-effort: high
-prompt_system: IPPS
----
-
-## Prompt 1 - Analyze and design
-```
-Read `__CARD_00-Rules.md`. Treat earlier conversation as compacted. Step P1-S1.
-
-Analyze the codebase and design the database schema. Write the schema design to `_INFO_SchemaDesign.md`.
-```
+_PROMPTS_01-Auth.md
+__CARD_00-Rules.md
 `````
 
 ## PRMT-SC-06: Planning Document Reference
@@ -1359,13 +1414,80 @@ Implement the user authentication module with JWT tokens as specified in `__STRU
 ```
 `````
 
+## PRMT-SC-07: Start and End Guards
+
+`prompt-protocol.py start` guards: session anchor, step open, prior artifacts. `prompt-protocol.py end` guards: step marked done, progress appended, commit created. Each guard is a fact with a measured value, expected value and source; failure actions are `retry once`, `fallback to [MODE]` or `stop and report`.
+
+Verifiable from artifact: `start` output contains `GUARD` lines for session anchor, step open and prior artifacts; `end` output contains `GUARD` lines for step marked, progress appended and commit created.
+
+**BAD** (prose checks instead of guard lines):
+`````markdown
+```
+prompt-protocol.py start ...
+
+Check that the session folder exists and the step is not already done, then begin work.
+```
+`````
+
+**GOOD** (guard lines):
+`````markdown
+```
+prompt-protocol.py start --session-folder [SESSION_FOLDER] --working-folder [WORKING_FOLDER] --step P2-S1 --prompt-file _PROMPTS_01-Auth.md --card __CARD_01-Robustness.md
+
+GUARD session_folder_exists: [SESSION_FOLDER] exists → OK
+GUARD step_open: P2-S1 not marked done in progress ledger → OK
+GUARD prior_artifacts: _PROMPTS_01-Auth.md exists and start line present → OK
+
+[implementation work]
+
+prompt-protocol.py end --session-folder [SESSION_FOLDER] --working-folder [WORKING_FOLDER] --step P2-S1 --prompt-file _PROMPTS_01-Auth.md
+
+GUARD step_marked: P2-S1 marked done → OK
+GUARD progress_appended: PROGRESS.md updated → OK
+GUARD commit_created: commit contains exactly the planned paths → OK
+```
+`````
+
+## PRMT-SC-08: Start and End DATA Outputs
+
+`prompt-protocol.py start` outputs `DATA:` findings and `never_again` lines. `prompt-protocol.py end` outputs `DATA:` unrelated_changes. The agent reads these lines and acts on them before continuing: findings may change the prompt's scope, `never_again` lines update the banned list, unrelated_changes flag external edits.
+
+Verifiable from artifact: `start` output contains `DATA:` lines for findings and `never_again`; `end` output contains `DATA:` unrelated_changes.
+
+**BAD** (DATA lines ignored):
+`````markdown
+```
+prompt-protocol.py start ...
+
+[implementation work, ignoring any output]
+
+prompt-protocol.py end ...
+```
+`````
+
+**GOOD** (read and act on DATA lines):
+`````markdown
+```
+prompt-protocol.py start --session-folder [SESSION_FOLDER] --working-folder [WORKING_FOLDER] --step P2-S1 --prompt-file _PROMPTS_01-Auth.md --card __CARD_01-Robustness.md
+
+DATA: findings='prior prompt left uncommitted changes in _agentwork/.tmp_fix_143022.ps1; review before overwrite'
+DATA: never_again='grep with 2>&1 hangs (FL-03)'
+
+[agent reviews findings, updates banned list, then continues]
+
+prompt-protocol.py end ...
+
+DATA: unrelated_changes=0
+```
+`````
+
 ## PRMT-HS-01: Hang-Safety Clause Required
 
-Implementation prompts (prompts that run commands, execute builds, run tests, or spawn processes) MUST include a hang-safety clause in the Constraints section. The clause states that no command may wait for a key, stdin, a pager, or an unbounded child. One hung command stops the entire prompt sequence — the execution engine cannot skip it.
+Implementation prompts (prompts that run commands, execute builds, run tests, or spawn processes) MUST include a one-line hang-safety clause in the Constraints section. The clause references `agent-behavior.md` Terminal Hang Prevention (supervised runner) and the robustness card; it does not restate them. One hung command stops the entire prompt sequence — the execution engine cannot skip it.
 
 Research or analysis prompts that only read files are exempt. Prompts that run any command beyond file reads must include the clause.
 
-See `PROMPTS_ROBUSTNESS_GUIDES.md` for the clause template, project-specific banned lists, safe command patterns, and inter-prompt problem filing.
+See `PROMPTS_ROBUSTNESS_GUIDES.md` for the clause template and inter-prompt problem filing; @skills:terminal-robustness for mechanisms, safe command patterns, and robustness card templates.
 
 Verifiable from artifact: check the Constraints section of each implementation prompt for a hang-safety statement. Prompts without any command execution are exempt.
 
@@ -1387,88 +1509,97 @@ Run the test suite and verify all tests pass.
 
 Constraints:
 - Do not modify test files
-- Re-running this prompt must not corrupt state or waste cost
-- Hang safety: no command may wait for stdin, a pager, or an unbounded child. Banned: git log without --no-pager. Test suites run with a 10-minute cap. On cap: kill, record in PROBLEMS.md, continue.
+- Hang safety: commands per `agent-behavior.md` Terminal Hang Prevention (supervised runner); bans and expected runtimes per `_agentwork/__CARD_01-Robustness.md`.
 ```
 `````
 
 ## PRMT-HS-02: Banned Command List Must Be Project-Specific
 
-The hang-safety clause must list project-specific commands known to hang. Generic hang risks (stdin, pager, unbounded children) apply to all projects, but the specific commands that trigger them vary by project. The banned list is built by scanning the project for scripts containing `pause`, `Read-Host`, `ReadKey`, CLI tools reading stdin without arguments, and `--watch` flags.
+The hang-safety clause references the project robustness card (`__CARD_[TOPIC]-Robustness.md`) for the banned list. Generic hang risks (stdin, pager, unbounded children) apply to all projects; the specific commands that trigger them vary by project and live in the card. The card is built by the procedure in @skills:terminal-robustness (guide Section 4.3).
 
-Verifiable from artifact: check that the hang-safety clause names at least one project-specific banned command or explicitly states "no project-specific hang risks identified."
+Verifiable from artifact: check that the hang-safety clause references the project robustness card by filename, and that the card contains at least one project-specific banned command or explicitly states "no project-specific hang risks identified."
 
-**BAD** (generic only, no project-specific entries):
+**BAD** (generic only, no card reference):
 `````markdown
 Hang safety: no command may wait for stdin or a pager.
 ```
 `````
 
-**GOOD** (project-specific banned commands listed):
+**GOOD** (card-referenced banned list):
 `````markdown
-Hang safety: no command may wait for a key, stdin, a pager, or an unbounded child. Banned: build.bat (contains pause), app.exe without -p (interactive console), 2>&1 with Blocking:true (pipe deadlock). Test suites run with a 10-minute cap. On cap: kill, record in PROBLEMS.md, continue.
+Hang safety: commands per `agent-behavior.md` Terminal Hang Prevention (supervised runner); bans and expected runtimes per `_agentwork/__CARD_01-Robustness.md`.
 ```
 `````
 
-## PRMT-HS-03: Time Caps on All Command Executions
+## PRMT-HS-03: Expected Runtimes, No Time Limit
 
-Every command that runs a process (test suites, builds, application runs, long-running scripts) must specify a time cap in the hang-safety clause or verification section. The cap prevents indefinite waits when a process hangs. Caps depend on command type: single test files (3 min), full suites (10 min), builds (15 min), application runs (3 min).
+Every command that runs a process has an expected runtime, passed as `-Expected` to the supervised runner. It starts the liveness check and feeds the runtime check; it never ends a command. Expected runtimes per command class live in the robustness card (starting values in the agent card templates, @skills:terminal-robustness). Prompts name expected seconds only for a command class the card does not list. No prompt gives a command a time limit: a limit ends work that would have finished and forces a second run.
 
-Verifiable from artifact: check that each command-execution prompt specifies a time cap for long-running commands. Prompts that only run instant commands (git status, file reads) are exempt.
+Verifiable from artifact: the robustness card lists expected runtimes for the command classes the prompts run; a prompt with an unlisted long-running command names its expected seconds; no prompt contains a time limit with a stop instruction.
 
-**BAD** (no time cap on test suite execution):
+**BAD** (time limit ends a slow run that would finish):
 `````markdown
-Verify: Run `bun test`. All tests pass.
+Verify: Run `bun test` with a 10-minute limit; stop it when the limit is reached. All tests pass.
 ```
 `````
 
-**GOOD** (time cap specified):
+**GOOD** (expected runtime from the card, run to its end):
 `````markdown
-Verify: Run `bun test --timeout 20000` non-blocking with a 10-minute cap. All tests pass. On cap: kill, record in PROBLEMS.md, continue.
+Verify: Run `bun test --timeout 20000` (per-test timeout; expected runtime of the full suite from the robustness card). All tests pass.
 ```
 `````
 
-## PRMT-HS-04: On-Cap Behavior
+## PRMT-HS-04: Hang Handling
 
-The hang-safety clause must specify what happens when a command exceeds its time cap: (1) kill the process tree, (2) record the command and cap in PROBLEMS.md, (3) continue with the next step. Never re-run the same command blocking after a cap.
+Hang handling is not restated in prompts: the agent monitors the runner's `ALIVE` lines and ends a command only on a hang verdict (`agent-behavior.md` Terminal Hang Prevention step 5); the runner then kills the whole tree and logs `KILLED`; the runtime-check line (PRMT-RB-08) records the failure in the Fails card and stops the prompt when it repeats.
 
-Verifiable from artifact: check that the hang-safety clause or verification section includes on-cap behavior: kill, record, continue.
+Verifiable from artifact: no prompt contains its own time limit, kill, or hang procedure; every implementation prompt has the runtime-check line.
 
-**BAD** (no on-cap behavior):
+**BAD** (time limit and kill procedure restated, differs from the rule):
 `````markdown
-Hang safety: no command may wait for stdin. Test suites run with a 10-minute cap.
+Hang safety: no command may wait for stdin. Test suites run with a 10-minute cap. On cap: stop the process tree, record command and cap in PROBLEMS.md, continue.
 ```
 `````
 
-**GOOD** (on-cap behavior specified):
-`````markdown
-Hang safety: no command may wait for stdin. Test suites run with a 10-minute cap. On cap: stop the process tree, record command and cap in PROBLEMS.md, continue with the next step. Never re-run the same command blocking.
-```
-`````
+**GOOD**: hang-safety clause per PRMT-HS-01 plus the runtime-check line per PRMT-RB-08.
 
 ## PRMT-HS-05: Process Cleanup After Command Execution
 
-Prompts that spawn processes (test runners, builds, application runs) must specify process cleanup after execution. The clause must verify no orphan processes remain and stop them if found. This prevents orphaned processes from accumulating across prompts and consuming resources.
+Process cleanup is mechanical and is not restated in prompts: the supervised runner runs every command in a Job Object that ends all descendants when the script exits or when the agent ends it after a hang verdict (HANGBENCH: 0 survivors in 27 cases). Prompts that intentionally start a long-lived process (dev server for a test) state when it must end.
 
-Verifiable from artifact: check that prompts spawning processes include a cleanup statement: verify no orphans, stop if found.
+Verifiable from artifact: no prompt contains manual orphan sweeps (`Get-Process ... | Stop-Process`) for commands run through the runner.
 
-**BAD** (no cleanup after process-spawning command):
+**BAD** (manual sweep that duplicates the runner):
 `````markdown
-Verify: Run `bun test`. All tests pass.
+Verify: Run `bun test`. After completion: `Get-Process bun* | Stop-Process`. Orphans stopped.
 ```
 `````
 
-**GOOD** (cleanup specified):
+**GOOD**:
 `````markdown
-Verify: Run `bun test --timeout 20000` non-blocking with a 10-minute cap. After completion: `Get-Process [name]* -ErrorAction SilentlyContinue` returns nothing. Orphans stopped, count recorded in PROGRESS.md.
+Verify: Run `bun test tests/unit/auth.test.ts`. All tests pass.
 ```
 `````
 
 ## PRMT-HS-06: No Interactive Commands
 
-No prompt may contain commands that wait for interactive input. This includes: stdin reads (`Read-Host`, `pause`, `Get-Credential`, `read`, `select`), pagers (`git log` without `--no-pager`, `less`, `more`), unbounded children (`--watch` flags, `Start-Process` of GUI applications), and `2>&1` with blocking execution (PowerShell pipe deadlock).
+No prompt may contain commands that wait for interactive input. This includes: stdin reads (`Read-Host`, `pause`, `Get-Credential`, `read`, `select`), pagers (`git log` without `--no-pager`, `less`, `more`), confirmation prompts (`Remove-Item` on a folder without `-Recurse` asks `Are you sure you want to continue? [Y] Yes [A] Yes to All`, any cmdlet that can raise a `ShouldProcess` question), unbounded children (`--watch` flags, `Start-Process` of GUI applications), and `2>&1` with blocking execution (PowerShell pipe deadlock).
+
+A confirmation prompt is a stdin wait: it blocks until an answer arrives, and in a shared terminal the answer can come from another conversation. The non-interactive form carries `-Recurse -Force` and `-Confirm:$false`; a script that runs many cmdlets sets `$ConfirmPreference = 'None'` at the top.
 
 Verifiable from artifact: scan each prompt for interactive command patterns. If found, check whether the prompt also specifies a non-interactive alternative or explicitly bans the interactive form.
+
+**BAD** (folder removal that asks):
+`````markdown
+Verify: `Get-ChildItem _agentwork -Filter '.tmp_*' | Remove-Item -Force` leaves no temp file.
+```
+`````
+
+**GOOD** (folder removal that cannot ask):
+`````markdown
+Verify: `Get-ChildItem _agentwork -Filter '.tmp_*' | Remove-Item -Recurse -Force -Confirm:$false` leaves no temp file.
+```
+`````
 
 **BAD** (bare git log, launches pager):
 `````markdown
@@ -1543,32 +1674,34 @@ Implement the authentication module. Run tests.
 ```
 `````
 
-**GOOD** (findings card designated):
+**GOOD** (findings card designated in card 00):
 `````markdown
 ```
-Implement the authentication module. Run tests.
+## Standing constraints
 
-Findings card: Load and update `__CARD_[TOPIC]-Findings.md`. File glitches, spec-code mismatches, and unexpected findings. Read at prompt startup for unresolved entries from prior prompts.
+...
+- Findings card: `__CARD_[TOPIC]-Findings.md` — file glitches, spec-code mismatches, and unexpected findings
+...
 ```
 `````
 
-## PRMT-RB-02: Findings-Card Directive in Every Implementation Prompt
+## PRMT-RB-02: Findings Card Named in Card 00
 
-Every implementation prompt MUST include a `Findings card:` directive pointing to the shared findings card. The directive goes after the hang-safety clause and before the closing protocol. Research prompts that run no commands are exempt but should include the directive if they might encounter unexpected findings.
+The findings card is named once in card 00 `__CARD_00-Rules.md` section "Standing constraints" or in the prompt sequence setup. There is no per-prompt `Findings card:` directive line; the agent loads unresolved titles from the `prompt-protocol.py start` output.
 
-Verifiable from artifact: check that each implementation prompt contains a `Findings card:` line referencing the shared card.
+Verifiable from artifact: card 00 or sequence setup names the `__CARD_[TOPIC]-Findings.md` file; no implementation prompt contains a `Findings card:` directive line.
 
 ## PRMT-RB-03: Findings Card Read at Prompt Startup
 
-Each prompt loads the findings card at startup, after reading session cards and before starting work. The agent scans for unresolved entries from prior prompts that affect the current prompt's scope. Full entries are read only when a title matches the current prompt's work.
+Each prompt receives unresolved findings titles from the `prompt-protocol.py start` output (`DATA: findings`), after reading session cards and before starting work. The agent scans the titles for entries from prior prompts that affect the current prompt's scope. Full entries are read only when a title matches the current prompt's work.
 
-Verifiable from artifact: check that the prompt's self-contained opening includes a directive to load the findings card, or that the card system start-of-prompt protocol includes a findings-card read step.
+Verifiable from artifact: check that `prompt-protocol.py start` outputs `DATA: findings` with unresolved titles, or that the prompt explicitly loads the findings card at startup if no protocol is used.
 
-## PRMT-RB-04: Glitches Filed in Findings Card Before End-of-Prompt Commit
+## PRMT-RB-04: Glitches Filed in Findings Card Before End-of-Prompt Protocol
 
-Glitches and findings are filed in the findings card before the end-of-prompt commit. The agent records what happened, why, and how to prevent it. Filing happens after verification and before the STRUT step is marked done.
+Glitches and findings are filed in the findings card before `prompt-protocol.py end`. The agent records what happened, why, and how to prevent it. Filing happens after verification and before the end call.
 
-Verifiable from artifact: check that the card system end-of-prompt protocol or the prompt body includes a findings-card update step before the commit step.
+Verifiable from artifact: check that the prompt body or card 00 end-of-prompt protocol includes a findings-card update step before `prompt-protocol.py end`.
 
 ## PRMT-RB-05: Glitch Entry Format
 
@@ -1576,52 +1709,80 @@ Each glitch entry in the findings card MUST record: title, severity (HIGH/MEDIUM
 
 Verifiable from artifact: check that entries in the findings card follow the six-field format.
 
-## PRMT-RB-06: Card System End-of-Prompt Protocol Includes Findings-Card Update
+## PRMT-RB-06: Card System Start/End Protocol
 
-When a prompt sequence uses a card system, the end-of-prompt protocol (card 00 Section 4) MUST include a findings-card update step: file glitches and findings in the findings card before marking the STRUT step done and committing. The start-of-prompt protocol (card 00 Section 3) MUST include a findings-card read step for unresolved entries from prior prompts.
+When a prompt sequence uses the protocol, card 00 Section 3 is the `prompt-protocol.py start` call and card 00 Section 4 is the `prompt-protocol.py end` call. The start call returns `DATA:` findings and `never_again` lines. The end call expects a findings-card edit step when a glitch occurred, then returns `DATA:` unrelated_changes.
 
-Verifiable from artifact: check that card 00 Section 3 includes a findings-card read step and Section 4 includes a findings-card update step.
+Verifiable from artifact: card 00 Section 3 contains the `start` call and Section 4 contains the findings-card edit step followed by the `end` call.
 
-**BAD** (card 00 Section 4 without findings-card update):
-`````markdown
-## 4. End-of-prompt protocol
-1. Verification named in the prompt passed
-2. Mark the STRUT step [ ] -> [x]
-3. Append one line to session PROGRESS.md
-4. Record blockers in session PROBLEMS.md
-5. Commit both repos where changed
-```
-`````
-
-**GOOD** (card 00 Section 4 with findings-card update):
+**BAD** (card 00 Section 4 without `end` call):
 `````markdown
 ## 4. End-of-prompt protocol
 1. Verification named in the prompt passed
 2. File glitches and findings in __CARD_[TOPIC]-Findings.md
 3. Mark the STRUT step [ ] -> [x]
 4. Append one line to session PROGRESS.md
-5. Record blockers in session PROBLEMS.md
-6. Commit both repos where changed
+5. Commit both repos where changed
+```
+`````
+
+**GOOD** (card 00 Sections 3 and 4 with two-call protocol):
+`````markdown
+## 3. Start-of-prompt protocol
+
+1. Run `prompt-protocol.py start --session-folder [SESSION_FOLDER] --working-folder [WORKING_FOLDER] --step [STEP] --prompt-file [FILE] --card [CARD]`
+2. Read `__CARD_00-Rules.md` section "Standing constraints" and the cards the prompt names
+3. Read `DATA:` findings and `never_again` lines from the `start` output
+4. This prompt has execution authority (PRMT-EX-03). Do not ask for confirmation before executing. Execute within the Constraints section boundaries.
+
+## 4. End-of-prompt protocol
+
+1. File glitches and findings in __CARD_[TOPIC]-Findings.md
+2. Run `prompt-protocol.py end --session-folder [SESSION_FOLDER] --working-folder [WORKING_FOLDER] --step [STEP] --prompt-file [FILE]`
+3. Read `DATA:` unrelated_changes from the `end` output
 ```
 `````
 
 ## PRMT-RB-07: Session PROBLEMS.md Records Deferred Problems
 
-Session PROBLEMS.md records problems encountered during prompt execution that must be approached later. This includes: blockers that stopped a prompt from completing, deferred issues that could not be fixed in-prompt, and timeouts or hangs that require investigation. PROBLEMS.md does NOT replace the findings card — it records problems that need later attention, while the findings card captures ALL glitches including those fixed in-prompt.
+Session PROBLEMS.md records problems encountered during prompt execution that must be approached later. This includes: blockers that stopped a prompt from completing, prompts stopped because the same failure repeated (the entry names the Fails entry ID, e.g. `FL-03`), and deferred issues that could not be fixed in-prompt. PROBLEMS.md does NOT replace the findings card or the Fails card — command failures and hangs go to the Fails card (PRMT-RB-08), content glitches to the findings card.
 
-Verifiable from artifact: check that PROBLEMS.md entries describe problems requiring later attention, not detailed glitch logs. Glitch details belong in the findings card.
+Verifiable from artifact: check that PROBLEMS.md entries describe problems requiring later attention, not detailed glitch logs.
+
+## PRMT-RB-08: Fails Card and Runtime-Check Line
+
+Every prompt sequence that runs commands uses the Fails card of its working folder, `_agentwork/__CARD_[TOPIC]-Fails.md` (structure and rules: @skills:terminal-robustness `ROBUSTNESS_CARD_SKELETON.md`); `/write-prompts` reuses it if present, else creates it. Every implementation prompt carries exactly one runtime-check line in Constraints (template: `PROMPTS_ROBUSTNESS_GUIDES.md` Section 2b). The line makes the agent state the expected seconds, check the "Never again" list before each command, read the `ALIVE` lines while a command runs, end it only on a hang verdict, compare with `elapsed=` from the runner log, write a Fails entry at once on failure, and stop the prompt when the same failure repeats.
+
+Verifiable from artifact: the Fails card exists; each implementation prompt has exactly one line starting with `Runtime check:` that names the Fails card.
+
+**BAD** (time limit ends slow work, hang recorded nowhere, no expectation stated):
+`````markdown
+```
+Constraints:
+- Hang safety: no command may wait for stdin. Test suites run with a 10-minute cap. On cap: kill, record in PROBLEMS.md, continue.
+```
+`````
+
+**GOOD**:
+`````markdown
+```
+Constraints:
+- Hang safety: commands per `agent-behavior.md` Terminal Hang Prevention (supervised runner); bans and expected runtimes per `_agentwork/__CARD_01-Robustness.md`.
+- Runtime check: before each command state the expected seconds and check the "Never again" list in `_agentwork/__CARD_01-Fails.md`; while it runs read the `ALIVE` lines in the runner log and end it only on a hang verdict, never for its runtime; after it compare with `elapsed=`; on KILLED, ERROR, unexpected exit, or elapsed above both 3x expected and expected + 30 s, write a Fails card entry at once, fix the root cause, continue (a finished slow command is never re-run); same failure twice in this prompt: stop with a PROBLEMS.md entry naming the Fails entry ID.
+```
+`````
 
 ## PRMT-SQ-04: Interleaved Verification Prompts
 
-Sequences with 4 or more implementation prompts must include interleaved verification prompts every 2-3 implementation prompts. A verification prompt runs `/verify` against the planning document (STRUT or TASKS) and the prompts file for prompts executed so far, then runs `/fix` to address gaps and remaining work. This catches drift early — before downstream prompts build on incorrect state.
+Insert a verification prompt after every checkpoint interval of implementation prompts with judgement output, plus a final checkpoint at the end of every prompts file. The checkpoint interval comes from the Items value of the `intended_model` row in `MODEL_INVENTORY.md`: Items 8 every 3, Items 6 every 2, Items 5 or less after every such prompt (`PROMPTS_GUIDES.md` Section 1g step 6). Deterministic prompts (protocol calls, script runs, file edits) are verified by the next `prompt-protocol.py start` guards and any named tests, not by a separate verification prompt. A verification prompt runs `/verify` against the planning document (STRUT or TASKS) and the prompts file for judgement-output prompts executed so far, then runs `/fix` to address gaps and remaining work. The final checkpoint of each prompts file also promotes the Fails card "Never again" lines to the robustness card banned list (Fails card rules in `ROBUSTNESS_CARD_SKELETON.md`). This catches drift early — before downstream prompts build on incorrect state.
 
-Rationale: A Lana-V2-Dev SecurityRemediation sequence had 5 sub-chains with 3-5 prompts each. Without interleaved verification, spec-code mismatches accumulated across prompts and were only caught at the end, requiring expensive rework. Interleaved verification prompts inserted after every 2 implementation prompts would have caught drift at the point of occurrence, limiting blast radius to 2 prompts instead of the full sequence.
+Rationale: An observed security remediation sequence had 5 sub-chains with 3-5 prompts each. Without interleaved verification, spec-code mismatches accumulated across prompts and were only caught at the end, requiring expensive rework. Interleaved verification catches drift at the point of occurrence, limiting blast radius to one checkpoint interval instead of the full sequence.
 
-Verification prompts are NOT implementation prompts — they do not run code, tests, or builds. They run `/verify` and `/fix` workflows only. They do not count toward the chain length limit (PRMT-SC-04).
+Verification prompts are NOT implementation prompts — they do not run code, tests, or builds. They run `/verify` and `/fix` workflows only. They do not count toward the 10 implementation prompts per file (PRMT-SC-04).
 
-Verifiable from artifact: check that sequences with 4+ implementation prompts contain at least one verification prompt (containing `/verify` and `/fix` workflow calls) between implementation prompts, not only at the end.
+Verifiable from artifact: no run of consecutive judgement-output implementation prompts is longer than the checkpoint interval, and the last prompt of the file is a verification prompt (containing `/verify` and `/fix` workflow calls) that names the Fails card and the robustness card for the promotion step.
 
-**BAD** (5 implementation prompts, no interleaved verification):
+**BAD** (5 implementation prompts at Items 6, no interleaved verification):
 `````markdown
 ## Prompt 1 - Setup
 ```
@@ -1649,7 +1810,7 @@ Verifiable from artifact: check that sequences with 4+ implementation prompts co
 ```
 `````
 
-**GOOD** (5 implementation prompts with interleaved verification after prompt 2 and prompt 4):
+**GOOD** (5 implementation prompts at Items 6, checkpoints after prompt 2, prompt 4, and final):
 `````markdown
 ## Prompt 1 - Setup
 ```
@@ -1666,11 +1827,11 @@ Verifiable from artifact: check that sequences with 4+ implementation prompts co
 <!-- Verify prompts 1-2 against STRUT before continuing. -->
 
 ```
-Read `__CARD_00-Rules.md` and `__STRUT_[Topic].md`. Treat earlier conversation as compacted. Verification checkpoint after prompts 1-2.
+Read `__CARD_00-Rules.md` and `[STRUT file]`. Treat earlier conversation as compacted. Verification checkpoint after prompts 1-2.
 
 /verify
 
-current state against `__STRUT_[Topic].md` for prompts executed so far.
+current state against `[STRUT file]` for prompts executed so far.
 
 /fix
 
@@ -1692,11 +1853,11 @@ all gaps and remaining work.
 <!-- Verify prompts 1-4 against STRUT before final prompt. -->
 
 ```
-Read `__CARD_00-Rules.md` and `__STRUT_[Topic].md`. Treat earlier conversation as compacted. Verification checkpoint after prompts 3-4.
+Read `__CARD_00-Rules.md` and `[STRUT file]`. Treat earlier conversation as compacted. Verification checkpoint after prompts 3-4.
 
 /verify
 
-current state against `__STRUT_[Topic].md` for prompts executed so far.
+current state against `[STRUT file]` for prompts executed so far.
 
 /fix
 
@@ -1707,6 +1868,67 @@ all gaps and remaining work.
 ```
 [implementation prompt]
 ```
+---
+## Verification Checkpoint 3
+
+<!-- Final checkpoint: verify prompts 1-5 against STRUT. -->
+
+```
+Read `__CARD_00-Rules.md` and `[STRUT file]`. Treat earlier conversation as compacted. Final verification checkpoint after prompt 5.
+
+/verify
+
+current state against `[STRUT file]` for all prompts.
+
+/fix
+
+all gaps and remaining work.
+```
+`````
+
+## PRMT-SQ-05: Clickable Summary Artifact List at Sequence End
+
+The final prompt of every prompt sequence file (the final checkpoint or final implementation prompt) MUST require the executing agent to conclude its report with a clickable summary artifact list of all output files created, modified, or verified by the sequence.
+
+The summary list must NOT be wrapped in code fences (agent responses are rendered as Markdown directly). Artifacts MUST be organized with multiple headings, one for each output group:
+
+### [Group 1 Heading]
+<what was done and what do these files contain>
+- `relative/path/to/file1` - <description of file purpose or content>
+- `relative/path/to/file2` - <description of file purpose or content>
+
+### [Group 2 Heading]
+<what was done and what do these files contain>
+- `relative/path/to/file3` - <description of file purpose or content>
+
+Format elements:
+- **Multiple headings for output groups**: Organize files into distinct categories with Markdown headings (e.g., `### Primary Deliverables`, `### Run Reports & Data`, `### Session Tracking`).
+- **`<what was done and what do these files contain>`**: Directly under each group heading, provide a clear, concise overview summarizing the actions performed and explaining what content the output files in that group contain.
+- **`- `relative/path/to/file` - <description of file purpose or content>`**: A bulleted list where each file path is enclosed in backticks as a workspace-relative path with forward slashes (e.g., `` `docs/_INFO_HOW_DEVIN_WORKS.md` ``), followed by ` - ` and a concise description of the file's purpose or content.
+- **No code fences**: Output standard Markdown directly so paths are rendered as interactive chips in the chat panel.
+- **No `file:///` links or raw HTML**: Never use `[filename](file:///path)` or `<a href="...">`. Devin Desktop's Markdown renderer strips `file:` protocol URLs, rendering them as unclickable dead links (`href=""` with `preventDefault()`). Backticked workspace-relative paths are automatically parsed by Devin's chat engine (`PDo` pattern), converted to internal `cci:` URIs, and rendered as interactive clickable chips that jump directly to the file in the editor upon clicking.
+
+Rationale: At sequence completion, the reviewer needs immediate, one-click access to all deliverables without hunting through directories or parsing terminal logs. In Devin / Cascade, `file:///` URLs are stripped by protocol sanitization and render as unclickable dead links. Backticked workspace-relative paths with forward slashes (`path/to/file.ext`) are recognized by Devin's chat transformer, verified against disk, and rendered as clickable file chips with editor jumps. Grouping by multiple headings with explanatory context provides immediate orientation before the reviewer inspects the files.
+
+Verifiable from artifact: The final prompt in `_PROMPTS_*.md` contains an instruction in its STOP directive requiring a clickable summary artifact list with multiple headings for each output group, what was done / file contents description under each heading, and backticked workspace-relative paths (`` `relative/path/to/file` ``) with descriptions, without code fence wrapping or `file:///` URLs.
+
+**BAD** (final prompt STOP report does not require clickable artifact list, or only asks for plain status):
+`````markdown
+**STOP.** Report: items completed, tests passed, and final status.
+`````
+
+**BAD** (uses unclickable file:/// links or raw HTML):
+`````markdown
+**STOP.** Report: list of files modified formatted as [filename](file:///path/to/file) or <a href="...">.
+`````
+
+**GOOD** (final prompt specifies multiple headings per output group, explanation, and backticked workspace paths):
+`````markdown
+**STOP.** Report: verify findings fixed / open, commit hash, final run status, and a clickable summary artifact list with separate headings for each output group formatted as:
+### [Output Group Heading]
+<what was done and what do these files contain>
+- `relative/path/to/file` - <description of file purpose or content>
+(Do not wrap the list in code fences. Use backticked workspace-relative paths with forward slashes so Devin renders them as clickable file chips. Never use file:/// links or raw HTML).
 `````
 
 ## PRMT-CT-12: Prefer Agent Tools Over Shell Commands for File Operations
@@ -1777,7 +1999,7 @@ Verify: Run `bun test tests/unit/auth.test.ts tests/unit/token_validator.test.ts
 ```
 Final verification: run the full test suite to confirm no regressions.
 
-Verify: Run `bun test --timeout 20000` non-blocking with a 10-minute cap. All tests pass.
+Verify: Run `bun test --timeout 20000` (per-test timeout; expected runtime of the full suite from the robustness card). All tests pass.
 ```
 `````
 
@@ -1868,3 +2090,27 @@ Verify: Run `npx jest tests/unit/auth.test.ts`. All tests pass. Check `_SPEC_Aut
 ```
 `````
 Result: Code changed, spec verified and updated if needed. Spec-code consistency maintained.
+
+## PRMT-HS-11: Agent Tool Limits from the Robustness Card
+
+Agent-tool robustness (tool-call payload size, edit chunking, stall recovery) is separate from terminal robustness (commands run in the terminal). The prompt-writing agent is assumed to be the prompt-executing agent, so the single source is the writing agent's agent-specific rule file, section Tool-Call Payload Limit; if absent, `promptsystem-tools.md` Large File Writes. The robustness card section `## Agent tool limits` holds a verbatim copy of that rule. Prompts that write or edit files reference the card; they never restate a token number.
+
+A token number written into a prompt goes stale when the rule changes and overrides the agent-specific limit (a "~4,000 tokens" prompt hangs an agent whose limit is lower).
+
+Verifiable from artifact: 1) the card has `## Agent tool limits` whose text equals the source rule of the writing agent, 2) every prompt that writes or edits files has an `Agent tool limits: see [card]` constraint, 3) no prompt contains a per-write token number.
+
+**BAD** (token number restated in prompt):
+`````markdown
+```
+- Follow `core-conventions.md`; split writes above ~4,000 tokens into sequential edits
+```
+`````
+Result: An agent with a lower limit follows the prompt, sends 3,500-token edits, tool calls stall.
+
+**GOOD** (card reference):
+`````markdown
+```
+- Agent tool limits: see `_agentwork/__CARD_[TOPIC]-Robustness.md` section "Agent tool limits"; one section or media type per tool call
+```
+`````
+Result: Limit comes from the agent rule via the card; rule changes propagate on the next card refresh.

@@ -1,0 +1,72 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 5 0 R 7 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 9 0 R >> >> /MediaBox [0 0 612 792] /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 399 >>
+stream
+BT /F1 12 Tf 72 720 Td
+(Page 1 Alpha Table. This generic fixture page describes a simple) Tj
+0 -16 Td (inventory list used only for automated testing of the translation and) Tj
+0 -16 Td (transcription scripts. It contains filler sentences about apples,) Tj
+0 -16 Td (tables, chairs and generic office equipment so that automated text) Tj
+0 -16 Td (extraction has enough characters to measure.) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 9 0 R >> >> /MediaBox [0 0 612 792] /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 400 >>
+stream
+BT /F1 12 Tf 72 720 Td
+(Page 2 Beta Table. This second fixture page continues the generic) Tj
+0 -16 Td (inventory description with more filler text about shelves, boxes,) Tj
+0 -16 Td (lamps and folders. The content is intentionally unrelated to any real) Tj
+0 -16 Td (project and exists only to give the extraction guard a predictable) Tj
+0 -16 Td (character count above the minimum threshold.) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 9 0 R >> >> /MediaBox [0 0 612 792] /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 408 >>
+stream
+BT /F1 12 Tf 72 720 Td
+(Page 3 Gamma Table. The third and final fixture page closes the) Tj
+0 -16 Td (generic inventory list with filler text about pens, notebooks, cables) Tj
+0 -16 Td (and generic storage bins. Like the previous pages, every word here is) Tj
+0 -16 Td (placeholder content generated for automated tests and carries no) Tj
+0 -16 Td (meaning beyond exercising the text extraction guard.) Tj
+ET
+endstream
+endobj
+9 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000127 00000 n 
+0000000253 00000 n 
+0000000703 00000 n 
+0000000829 00000 n 
+0000001280 00000 n 
+0000001406 00000 n 
+0000001865 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+1935
+%%EOF

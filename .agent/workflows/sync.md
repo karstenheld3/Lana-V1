@@ -5,6 +5,10 @@ auto_execution_mode: 3
 
 # Sync Workflow
 
+**Goal**: Dependent documents, sessions, and repos consistent with their source.
+
+**Why**: Unsynced documents drift and contradict each other.
+
 ## Required Skills
 
 Invoke based on context:
@@ -257,10 +261,8 @@ Read @skills:workspace-management SKILL.md before syncing.
    - Deprecated files marked for deletion
    - Locally modified files (target modified after last_sync)
    - Group file lists by top-level folder when 10+ files
-4. Prompt user for confirmation:
-   - Confirmation keywords: @rules:core-conventions.md [CONFIRMATION_KEYWORDS]
-   - Non-confirmation keywords: no, cancel, abort, stop
-5. If confirmed:
+4. Confirmation guard: if the user request already contains a confirmation keyword, the preview authorizes execution; otherwise stop after the preview and wait for a confirmation keyword in the next turn. Confirmation keywords: @rules:core-conventions.md [CONFIRMATION_KEYWORDS]. Non-confirmation keywords: no, cancel, abort, stop.
+5. If confirmed or authorization keyword was present:
    - Run `sync.ps1 -execute -config <path>`
    - Verify `last_sync` timestamp updated in target config
    - Report results: X added, Y modified, Z deleted, W skipped
@@ -271,3 +273,18 @@ Sync direction:
 - Upstream = sync from here back to source (push local changes back to origin)
 
 Never overwrite: files matching `never_overwrite` glob patterns in promptsystem-sync.json are protected from overwrite and deletion.
+
+### Multi-Repo Run
+
+Applies to every `/sync ... to targets` or `/sync ... all downstream repos` run.
+
+- Call `sync.ps1` inline once per repo config in the current terminal: `& sync.ps1 -diff -config <path>`. Never `Start-Process`, never a new window, never a supervised runner around a fleet of calls
+- `sync.ps1` writes to the output stream. Never assign a loop or function result that contains a `sync.ps1` call to a variable: the variable fills with output strings. Use `$null = & sync.ps1 ...`, read `$LASTEXITCODE` right after the call, and collect results in an explicit list with `.Add()`; print progress with `Write-Host`
+- Never call `-execute` with an empty `-config`: skip entries without a config path
+- Exit codes: 0 = no changes, 1 = changes found, 2 = invalid call or config, 5 = errors; run `-execute` for exit 0 and 1 only
+- Present one preview block per repo in chat before `-execute` (template `PROMPTSYSTEM_SYNC_PREVIEW_TEMPLATE.md`); a confirmation keyword in the request authorizes `-execute` in the same turn
+- Helper scripts go to `_agentwork/` and are deleted after the run
+
+## No Context Match
+
+If no sync context is detected from the changed files, report `No sync context detected` and make no changes.

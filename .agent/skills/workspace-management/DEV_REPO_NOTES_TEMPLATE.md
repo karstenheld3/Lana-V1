@@ -8,6 +8,7 @@
 - Sync order: 1) [PROMPTSYSTEM_FOLDER] → [AGENT_FOLDER] (robocopy /MIR), 2) [AGENT_FOLDER] → [LINKED_REPOS] (sync.ps1 -execute). Stage 2 requires stage 1 complete. Stage 3 (linked repo local mirror) is NOT automatic from source repo
 - Downstream repos pull from [AGENT_FOLDER], NOT from [PROMPTSYSTEM_FOLDER]. The local mirror is the published source for linked repos
 - Use placeholders in all workspace/session files, never ephemeral version strings or repo names
+- NOTES.md is a tracking document — it NEVER has a Document History section
 
 ## Table of Contents
 
@@ -73,8 +74,8 @@
 [SESSIONS_FOLDER]: `[WORKSPACE_FOLDER]\_PrivateSessions_gitignore`
 - Base folder for session folders.
 
-[SESSION_ARCHIVE_FOLDER]: `[SESSIONS_FOLDER]\..\Archive`
-- Archive folder for closed sessions.
+[SESSION_ARCHIVE_FOLDER]: `[WORKSPACE_FOLDER]\_archive_gitignore`
+- Archive folder for closed sessions (not versioned).
 
 [SKILL_TOOLS_FOLDER]: `[WORKSPACE_FOLDER]\..\.tools\`
 - Command line tools used by various PromptSystem skills. Shared across workspaces.
@@ -232,7 +233,7 @@ Or use the `/sync` workflow which wraps these commands.
 - [what is gitignored and why]
 
 **Git conventions:**
-- `_gitignore` suffix: Append `_gitignore` before extension to exclude files/folders from git without editing `.gitignore`. Patterns `*_gitignore.*` and `*_gitignore/` already in `.gitignore`.
+- `_gitignore` suffix: Append `_gitignore` before extension to exclude files/folders from git without editing `.gitignore`. Standard patterns in `.gitignore`: `*_gitignore.*`, `*_gitignore/`, `.tmp_*`, `_agentwork/` (see `file-and-data-conventions.md` section Agent-Created Folders).
 - [any other conventions]
 
 ## Agent Safety Rules
@@ -279,7 +280,7 @@ Local specs under `[DEV_SPECS_FOLDER]`.
 
 <!-- Instructions:
 - Configure for /project-release workflow
-- All paths use workspace constants from ## Workspace Constants section above
+- All paths use workspace constants from    Workspace Constants section above
 - See _SPEC_RELEASE_PROJECT_WORKFLOW.md [RLSPROJ-SP01] for full config schema and decision guide -->
 
 ```
@@ -289,38 +290,38 @@ sessions_folder: [SESSIONS_FOLDER]
 release_notes_dir: [RELEASE_NOTES_FOLDER]
 release_notes_naming: RELEASE_NOTES_v{VERSION}_{DATE}.md
 tag_annotation_template: Release {TAG}: {SUMMARY}
-# github_release_confirm: false  # Uncomment to create GitHub releases without the y/n question (default true)
+  github_release_confirm: false    Uncomment to create GitHub releases without the y/n question (default true)
 
-# Single-repo: one [RELEASE_REPO] block
-# Multi-repo: product block first, then dev block(s)
+  Single-repo: one [RELEASE_REPO] block
+  Multi-repo: product block first, then dev block(s)
 
 [RELEASE_REPO: product]
 path: [WORKSPACE_FOLDER]
 role: product
 tag_format: [date or semver]
 version_source: [promptsystem_folder or pyproject_toml or package_json or none]
-# version_file: [PRODUCT_REPO_FOLDER]\pyproject.toml  # Required when version_source is pyproject_toml or package_json
+  version_file: [PRODUCT_REPO_FOLDER]\pyproject.toml    Required when version_source is pyproject_toml or package_json
 post_release_bump: [promptsystem_rename or patch_bump or minor_bump or none]
-# binary_build: true     # Uncomment if product has a binary
-# binary_path_pattern: dist/[appname]-{version}-win-x64.exe  # Required when binary_build is true
-# version_gate: true     # Uncomment if version consistency check needed
-# test_command: [command]  # Uncomment if tests not already defined in ## Build/Test Rules
+  binary_build: true       Uncomment if product has a binary
+  binary_path_pattern: dist/[appname]-{version}-win-x64.exe    Required when binary_build is true
+  version_gate: true       Uncomment if version consistency check needed
+  test_command: [command]    Uncomment if tests not already defined in    Build/Test Rules
 github_release: true
-# github_release_assets:  # Uncomment if binary assets to attach
-#   - dist/[appname]-{version}-win-x64.exe
+  github_release_assets:    Uncomment if binary assets to attach
+    - dist/[appname]-{version}-win-x64.exe
 
-# [RELEASE_REPO: dev]    # Uncomment for multi-repo
-# path: [WORKSPACE_FOLDER]
-# role: dev
-# tag_format: [date or semver]
-# version_source: [promptsystem_folder or pyproject_toml or package_json or none]
-# post_release_bump: [promptsystem_rename or patch_bump or minor_bump or none]
-# test_command: [command]
-# github_release: true
-# github_release_notes: reference  # Dev repo references product release
+  [RELEASE_REPO: dev]      Uncomment for multi-repo
+  path: [WORKSPACE_FOLDER]
+  role: dev
+  tag_format: [date or semver]
+  version_source: [promptsystem_folder or pyproject_toml or package_json or none]
+  post_release_bump: [promptsystem_rename or patch_bump or minor_bump or none]
+  test_command: [command]
+  github_release: true
+  github_release_notes: reference    Dev repo references product release
 ```
 
 <!-- Instructions:
 - Replace placeholder values
-- test_command lookup order: (1) [RELEASE_REPO] config, (2) ## Build/Test Rules section above, (3) skip
+- test_command lookup order: (1) [RELEASE_REPO] config, (2)    Build/Test Rules section above, (3) skip
 - If test_command already defined in Build/Test Rules, omit it from [RELEASE_REPO] config -->

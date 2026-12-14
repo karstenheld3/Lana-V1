@@ -1,7 +1,7 @@
 ---
 name: youtube-downloader
 description: Download YouTube content as MP3 or video, extract metadata, apply ID3v2.3 tags. Use when downloading YouTube videos/playlists/channels or tagging MP3 files with YouTube metadata.
-compatibility: Windows, PowerShell 5.1+, auto-downloads yt-dlp and ffmpeg. Python with mutagen required for ID3v2.3 tag writing.
+compatibility: Windows or macOS. PowerShell 5.1+ on Windows, PowerShell 7 on macOS. Auto-downloads yt-dlp and ffmpeg on Windows; macOS uses Homebrew. Python with mutagen required for ID3v2.3 tag writing.
 ---
 
 # YouTube Downloader Skill
@@ -22,6 +22,8 @@ Download YouTube content as MP3 audio or video using yt-dlp with PowerShell scri
 - **Download video** → Video Download section
 - **Tag MP3 files** → MP3 Download section, tag writer subsections
 - **Extract metadata only** → MP3 Download section, Download-Youtube-Metadata.ps1 subsection
+- **Install or verify the binaries** → `SETUP.md`, then `SETUP_WIN.md` or `SETUP_MAC.md`
+- **Remove the skill** → `UNINSTALL.md`, then `UNINSTALL_WIN.md` or `UNINSTALL_MAC.md`
 
 ## Prerequisites
 
@@ -29,6 +31,7 @@ Download YouTube content as MP3 audio or video using yt-dlp with PowerShell scri
 - Internet connection (auto-downloads yt-dlp and ffmpeg)
 - Python with mutagen package (required for ID3v2.3 tag writing via `set_mp3_tags_from_youtube_metadata.py`)
 - Windows Terminal (optional, for parallel tab support)
+- Install, verify, and remove: `SETUP.md` and `UNINSTALL.md`, plus the platform file (`SETUP_WIN.md`, `SETUP_MAC.md`, `UNINSTALL_WIN.md`, `UNINSTALL_MAC.md`)
 
 ## Scripts
 
@@ -50,6 +53,8 @@ Step 2: Download-Youtube-To-Mp3.ps1    -> MP3 files (named as [youtube_id].mp3)
 Step 3: Agent enriches JSON with mp3_* fields (title, artist, year, encoded_by, filename)
 Step 4: set_mp3_tags_from_youtube_metadata.py  -> Tagged and renamed MP3 files
 ```
+
+Rebuild: the metadata JSON lives in a `.tmp_extracted/` folder that `/cleanup` deletes. If it is missing when Step 3 or Step 4 starts, re-run Step 1 with the same URLs and repeat Step 3. Run Steps 3 and 4 in the same task as Step 1.
 
 ### Enrichment Rules (Step 3)
 
@@ -101,7 +106,7 @@ Extracts metadata from YouTube videos, playlists, or channels via `yt-dlp --dump
 - **-ToolsFolder** - yt-dlp location (default: `[WORKSPACE]/../.tools/youtube-downloader`)
 - **-Force** - Overwrite existing JSON (switch)
 
-**Output:** `.tmp_[TOPIC]_youtube-metadata.json` with `videos` array containing `youtube_id`, `title`, `url`, `description`, `published_date`, `download_filename`, and empty `mp3_*` fields (`mp3_title`, `mp3_artist`, `mp3_year`, `mp3_encoded_by`, `mp3_filename`).
+**Output:** `.tmp_extracted/[TOPIC]_youtube-metadata.json` inside `-OutputFolder` (the folder is deletable by `/cleanup`; the file name carries no `.tmp_`) with `videos` array containing `youtube_id`, `title`, `url`, `description`, `published_date`, `download_filename`, and empty `mp3_*` fields (`mp3_title`, `mp3_artist`, `mp3_year`, `mp3_encoded_by`, `mp3_filename`).
 
 ### set_mp3_tags_from_youtube_metadata.py (Default Tag Writer)
 
@@ -109,10 +114,10 @@ Writes ID3v2.3 tags to MP3 files via mutagen. Renames files from `[youtube_id].m
 
 ```powershell
 # Apply tags
-python set_mp3_tags_from_youtube_metadata.py "D:\downloads\.tmp_MyTopic_youtube-metadata.json" "D:\downloads"
+python set_mp3_tags_from_youtube_metadata.py "D:\downloads\.tmp_extracted\MyTopic_youtube-metadata.json" "D:\downloads"
 
 # Preview without changes
-python set_mp3_tags_from_youtube_metadata.py "D:\downloads\.tmp_MyTopic_youtube-metadata.json" "D:\downloads" --dry-run
+python set_mp3_tags_from_youtube_metadata.py "D:\downloads\.tmp_extracted\MyTopic_youtube-metadata.json" "D:\downloads" --dry-run
 ```
 
 **Arguments:**
@@ -129,8 +134,8 @@ python set_mp3_tags_from_youtube_metadata.py "D:\downloads\.tmp_MyTopic_youtube-
 PowerShell wrapper that calls the Python script. Use when calling Python directly is not possible.
 
 ```powershell
-.\Set-Mp3-Tags-From-Youtube-Metadata.ps1 -JsonPath "D:\downloads\.tmp_MyTopic_youtube-metadata.json" -Mp3Folder "D:\downloads"
-.\Set-Mp3-Tags-From-Youtube-Metadata.ps1 -JsonPath "D:\downloads\.tmp_MyTopic_youtube-metadata.json" -Mp3Folder "D:\downloads" -DryRun
+.\Set-Mp3-Tags-From-Youtube-Metadata.ps1 -JsonPath "D:\downloads\.tmp_extracted\MyTopic_youtube-metadata.json" -Mp3Folder "D:\downloads"
+.\Set-Mp3-Tags-From-Youtube-Metadata.ps1 -JsonPath "D:\downloads\.tmp_extracted\MyTopic_youtube-metadata.json" -Mp3Folder "D:\downloads" -DryRun
 ```
 
 ## Video Download
@@ -182,6 +187,10 @@ The agent splits URLs and runs non-blocking commands with `-UseCookies $false`.
 - **Video**: `[WORKSPACE]/../.tools/_downloaded_video/`
 - **Binaries**: `[WORKSPACE]/../.tools/youtube-downloader/`
 
+## Agent-Created Folders
+
+- `.tmp_extracted/` - role: extracted; parent: content folder (`-OutputFolder` of the metadata script); creator: `Download-Youtube-Metadata.ps1`; content: `[TOPIC]_youtube-metadata.json`. Rebuildable: re-run Step 1
+
 ## Gotchas
 
 - **mutagen TYER corruption**: `save(v2_version=3)` silently converts TYER back to TDRC. Must call `update_to_v23()` before `save()` to produce correct TYER frame on disk.
@@ -197,3 +206,9 @@ The agent splits URLs and runs non-blocking commands with `-UseCookies $false`.
 - `Download-Youtube-Metadata.ps1` - Metadata extraction to JSON
 - `set_mp3_tags_from_youtube_metadata.py` - ID3v2.3 tag writer using mutagen (default)
 - `Set-Mp3-Tags-From-Youtube-Metadata.ps1` - PowerShell wrapper (fallback)
+- `SETUP.md` - shared installation: PowerShell, mutagen, verification, folder layout
+- `SETUP_WIN.md` - Windows: PowerShell 5.1+, the auto-download of `yt-dlp.exe` and the ffmpeg archive, the Chrome profile path, the DPAPI retry
+- `SETUP_MAC.md` - macOS: PowerShell 7, Homebrew binaries, the `yt-dlp_macos` asset, the Chrome keychain path
+- `UNINSTALL.md` - shared pre-uninstall checklist and the list of what is removed
+- `UNINSTALL_WIN.md` - Windows removal commands
+- `UNINSTALL_MAC.md` - macOS removal commands

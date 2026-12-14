@@ -1,46 +1,81 @@
 # Prompts Robustness Guide
 
-Read BEFORE writing `_PROMPTS_[NN]-[Topic].md` files. Pairs with `PROMPTS_GUIDES.md` and `PROMPTS_RULES.md` (PRMT-HS-* and PRMT-RB-* rules).
+Read BEFORE writing `_PROMPTS_[NN]-[Topic].md` files. Pairs with `PROMPTS_GUIDES.md` and `PROMPTS_RULES.md` (PRMT-HS-* and PRMT-RB-* rules). Mechanism depth, safe command patterns, and robustness card templates live in @skills:terminal-robustness; this guide carries the prompt-integration layer (clause, findings card, verification depth).
 
 ## 1. Why Robustness Matters
 
 Prompt sequences run unattended across multiple turns. Each prompt depends on the state left by prior prompts. A single failure — a hung command, a skipped prerequisite, an unrecorded glitch — propagates through every later prompt. The execution engine cannot skip a failed prompt; it either hangs, produces broken output, or silently proceeds with corrupted state.
 
-Robustness has three pillars:
+Robustness has five pillars:
 
-1. **Hang-prevention**: no command blocks the sequence indefinitely
-2. **Findings-card mechanism**: glitches and working solutions are recorded in a findings card between prompts so later prompts can learn from earlier ones
-3. **Verification depth**: verification sections catch real defects, not just "tests pass"
+1. **Hang-prevention**: no command blocks the sequence indefinitely (terminal robustness: what runs in the terminal)
+2. **Agent tool limits**: no tool call stalls on payload size (agent-tool robustness: what runs via agent tools; Section 2a)
+3. **Fails card**: every failure and hang is recorded at once and checked before each later command, so no prompt repeats it (Section 2b)
+4. **Findings-card mechanism**: content glitches and working solutions are recorded in a findings card between prompts so later prompts can learn from earlier ones
+5. **Verification depth**: verification sections catch real defects, not just "tests pass"
 
 A well-structured prompt sequence with precise objectives, clean state flow, and verified idempotency is worthless if the agent issues a single hanging command in prompt 3 of 5, or if a test regression from prompt 2 survives until prompt 5 because nobody recorded it.
 
 **Sources**: Harness rewrite session (2026-09-07), 5 prompt files, 25+ prompts. One hang failure (pipe deadlock) stopped the entire sequence. A dedicated findings card recorded 16 issues across 5 prompts, enabling later prompts to avoid repeating mistakes.
 
-## 2. The Hang-Safety Clause
+## 2. Standing Constraints in Card 00
 
-Every implementation prompt (any prompt that runs commands) MUST include a hang-safety clause in the Constraints section. The clause has three parts:
-
-1. **Prohibition**: no command may wait for a key, stdin, a pager, or an unbounded child
-2. **Banned list**: project-specific commands known to hang (see Section 4)
-3. **Cap behavior**: what to do when a command exceeds its time cap
-
-### Clause Template
-
-Adapt the banned list to the project. The template below lists generic hang risks; add project-specific entries from Section 4.
+Mechanical constraints shared by every implementation prompt live in card 00 `__CARD_00-Rules.md` section "Standing constraints". The prompt's Constraints section references card 00 with exactly two lines, then task-specific constraints only:
 
 ```
-Hang safety: no command may wait for a key, stdin, a pager, or an unbounded child. Banned: [project-specific list]. Test suites run non-blocking with a [N]-minute cap. On a cap: kill the process tree, record command and cap in PROBLEMS.md, continue.
+- Execute without asking for confirmation
+- Standing constraints: __CARD_00-Rules.md section "Standing constraints"
 ```
 
-### Where to Place the Clause
+The standing constraints cover: file scope, idempotency, hang safety, runtime check, agent tool limits, and filing. They are never restated in the prompt.
 
-The hang-safety clause goes in the Constraints section of each implementation prompt, after domain-specific constraints and before the idempotency constraint. It is a negative constraint (PRMT-CT-02): it states what the agent must NOT do.
+### Hang-Safety Clause (one line inside Standing constraints)
 
-### When to Include the Clause
+Generic rules (inline vs runner, supervised runner, monitoring, hang verdict, hard bans) live in `agent-behavior.md` Terminal Hang Prevention; project bans and expected runtimes live in the robustness card. No command gets a time limit: a command that shows progress runs to its end, and the agent ends a command only on a hang verdict. The prompt carries no limit and no kill text.
+
+```
+Hang safety: commands per `agent-behavior.md` Terminal Hang Prevention (supervised runner); bans and expected runtimes per `_agentwork/__CARD_[TOPIC]-Robustness.md`.
+```
+
+### Where to Place the Constraint Lines
+
+The two standing-constraint lines go at the start of the Constraints section of each implementation prompt, before any task-specific constraints. They are negative constraints (PRMT-CT-02): they state what the agent must NOT do.
+
+### When to Include the Constraints
 
 - **Implementation prompts** (modify files, run tests, execute builds): ALWAYS include
 - **Research/analysis prompts** (read files, write findings): include if the prompt runs any commands beyond file reads
 - **Pure generation prompts** (write a document from scratch, no command execution): exempt, but include if the prompt might trigger commands indirectly (e.g., `/verify` workflow call)
+
+## 2a. Agent Tool Limits (PRMT-HS-11)
+
+Agent tools (file write, edit, multi-edit) stall or drop calls whose arguments exceed the agent's payload limit. The writing agent is assumed to be the executing agent.
+
+- Single source: the writing agent's agent-specific rule file, section Tool-Call Payload Limit; if absent, `promptsystem-tools.md` Large File Writes
+- Copy that section verbatim into the robustness card `## Agent tool limits` when creating or refreshing the card
+- The agent tool limits line is part of card 00 "Standing constraints"; the prompt references it through the standing-constraints line, not as a separate constraint
+- Prompts never restate a token number
+
+**Cascade site ban**: prompts that may touch German law add to Constraints: `gesetze-im-internet.de: Playwright only, no search_web / read_url_content (crashes conversation).`
+
+## 2b. Runtime Check and Fails Card
+
+The runtime-check line is part of card 00 "Standing constraints"; the prompt references it through the standing-constraints line. It loads and uses the Fails card (`_agentwork/__CARD_[TOPIC]-Fails.md`, structure and rules: @skills:terminal-robustness `ROBUSTNESS_CARD_SKELETON.md`), the failure memory of the working folder: `/write-prompts` reuses it or creates it; chat tasks in the same folder use the same card.
+
+Card 00 "Standing constraints" includes the runtime-check line:
+
+```
+Runtime check: read the "Never again" lines from the `start` output (`DATA: never_again`); before each command state the expected seconds; end a command only on a hang verdict; on `OVERRUN`, `KILLED` or `ERROR` write a Fails card entry in `_agentwork/__CARD_[TOPIC]-Fails.md` at once and continue (a finished command is never re-run); same failure twice in one prompt: stop with a PROBLEMS.md entry naming the Fails entry ID.
+```
+
+Why one line instead of a protocol block: prompt bullets lose focus under workflow load (observed: clause ignored as bullet 5 of 7); the runner writes `ALIVE` lines and `elapsed=` itself, so the agent reads the liveness values while waiting and compares one number at the end.
+
+Fails card vs findings card vs PROBLEMS.md:
+- **Fails card**: every command failure and hang (classes: card skeleton); read before every command
+- **Findings card**: content glitches (spec-code mismatches, test drift, naming); no hangs
+- **PROBLEMS.md**: prompts stopped by a repeated failure (entry names the Fails entry ID), and deferred problems
+
+The final checkpoint prompt of each prompts file promotes "Never again" lines to the robustness card banned list (PRMT-SQ-04).
 
 ## 3. The Findings-Card Directive
 
@@ -60,15 +95,18 @@ With a findings card:
 - The final prompt has a complete record for ex-post analysis
 - The agent builds institutional memory within the sequence
 
-### 3.2 The Findings-Card Directive
+### 3.2 The Findings-Card Designation
 
-Each prompt includes a `Findings card:` directive in the prompt body, after the hang-safety clause and before the closing protocol:
+The findings card is named once in card 00 `__CARD_00-Rules.md` section "Standing constraints" or in the prompt sequence setup. It is not a per-prompt directive line. The agent receives unresolved titles from `prompt-protocol.py start` output (`DATA: findings`) and appends new glitches before `prompt-protocol.py end`.
 
 ```
-Findings card: Load and update `__CARD_[TOPIC]-Findings.md`. File glitches, spec-code mismatches, and unexpected findings. Read at prompt startup for unresolved entries from prior prompts.
+## Standing constraints
+...
+- Findings card: `__CARD_[TOPIC]-Findings.md` — file glitches, spec-code mismatches, and unexpected findings
+...
 ```
 
-The directive tells the agent which card to load and update. The card is shared across all prompts in the sequence. Every prompt loads it at startup and appends to it at end-of-prompt; no prompt creates a new findings card.
+The designation tells the agent which card to load and update. The card is shared across all prompts in the sequence. Every prompt loads unresolved titles from the `start` output and appends new entries before the `end` call; no prompt creates a new findings card.
 
 ### 3.3 The Findings Card Format
 
@@ -97,7 +135,6 @@ File every glitch, not just blockers. The findings card is separate from session
 - **Spec-code mismatches** where the spec said one thing and the code did another
 - **Naming convention violations** caught by `tsc` or lint
 - **STRUT sequencing violations** where a step was executed out of order
-- **Hangs and timeouts** (also recorded in PROBLEMS.md, but the findings-card entry captures root cause)
 - **Test expectation drift** where a test was written before the implementation and needed updating
 - **Unexpected findings** that are not defects but affect later prompts (e.g., a file is larger than expected, a dependency is missing)
 
@@ -122,164 +159,56 @@ The read is lightweight — scan titles and prevention notes, not full entries. 
 
 When a prompt sequence uses a card system (compact context documents read at the start of each prompt), the findings card is one of the cards loaded at startup:
 
-**Card 00 Section 3 (resume detection)** already reads PROGRESS.md to check if a step is done. Add a step: load the findings card for unresolved entries from prior prompts.
+**Card 00 Section 3 (start-of-prompt protocol)** runs `prompt-protocol.py start` and reads `DATA:` findings and `never_again` lines.
 
-**Card 00 Section 4 (end-of-prompt protocol)** already commits and records blockers in PROBLEMS.md. Add a step: file glitches and findings in the findings card before the commit. PROBLEMS.md records blockers that stopped the prompt; the findings card captures everything notable that happened.
+**Card 00 Section 4 (end-of-prompt protocol)** files glitches in the findings card, runs `prompt-protocol.py end`, and reads `DATA:` unrelated_changes.
 
 The card system reference:
 
 ```
-## 3. Start-of-prompt protocol (resume detection)
+## 3. Start-of-prompt protocol
 
-1. Read this card and the cards the prompt names
-2. Read session PROGRESS.md "Done" section. If the prompt's STRUT step ID is already listed as done: verify its artifacts exist, report "step already done", and stop. If the step is not listed as done, verify that artifacts from the prior step exist on disk before starting new work. Checkbox state alone is insufficient — deleted or missing artifacts mean the step must be redone.
-3. Read the STRUT step line and unit block; read the clause-map rows
-4. Load `__CARD_[TOPIC]-Findings.md` for unresolved entries from prior prompts
-5. Run git status --short in both repos; uncommitted work from a previous, interrupted prompt is finished or reverted before new work starts
-6. This prompt has execution authority (PRMT-EX-03). Do not ask for confirmation before executing. Execute within the Constraints section boundaries.
+1. Run `prompt-protocol.py start --session-folder [SESSION_FOLDER] --working-folder [WORKING_FOLDER] --step [STEP] --prompt-file [FILE] --card [CARD]`
+2. Read `__CARD_00-Rules.md` section "Standing constraints" and the cards the prompt names
+3. Read `DATA:` findings and `never_again` lines from the `start` output
+4. This prompt has execution authority (PRMT-EX-03). Do not ask for confirmation before executing. Execute within the Constraints section boundaries.
 
 ## 4. End-of-prompt protocol
 
-1. Verification named in the prompt passed
-2. File glitches and findings in `__CARD_[TOPIC]-Findings.md`
-3. Mark the STRUT step [ ] -> [x] in __STRUT_[TOPIC].md
-4. Append one line to session PROGRESS.md "Done"
-5. Record blockers in session PROBLEMS.md
-6. Commit both repos where changed
+1. File glitches and findings in `__CARD_[TOPIC]-Findings.md`
+2. Run `prompt-protocol.py end --session-folder [SESSION_FOLDER] --working-folder [WORKING_FOLDER] --step [STEP] --prompt-file [FILE]`
+3. Read `DATA:` unrelated_changes from the `end` output
 ```
 
-### 3.8 Findings-Card Directive Examples
+### 3.8 Findings-Card Designation Examples
 
-**Minimal** (simple sequence, no build tools):
+**Minimal** (one line in card 00):
 ```
-Findings card: Load and update `__CARD_[TOPIC]-Findings.md`. File glitches, spec-code mismatches, and unexpected findings. Read at prompt startup for unresolved entries from prior prompts.
+- Findings card: `__CARD_[TOPIC]-Findings.md`
 ```
 
-**Full** (complex sequence with cards):
+**Full** (with scope note):
 ```
-Findings card: Load and update `__CARD_[TOPIC]-Findings.md`. File every test failure that required a code fix, every spec-code mismatch, every naming convention violation, and every STRUT sequencing issue. Read the card at prompt startup for unresolved entries from prior prompts.
+- Findings card: `__CARD_[TOPIC]-Findings.md` — file every test failure that required a code fix, every spec-code mismatch, every naming convention violation, and every STRUT sequencing issue
 ```
 
 ## 4. Command-Specific Hang Risks
 
-### 4.1 Generic Hang Risks (All Projects)
+Before using @skills:terminal-robustness content, determine the executing agent and load the matching variant subfolder (see SKILL.md Agent Dispatch): `ClaudeCode/` (minimum - generic patterns, no tool-internals claims) or `DevinCascade/` (full empirical findings, tested patterns). The variant's `ROBUSTNESS_CARD_TEMPLATE.md` is the copy source for the project card; the variant guide carries the agent-specific execution patterns.
 
-These commands hang in any project. The banned list should always include them unless the prompt explicitly requires and safeguards them.
-
-**Interactive prompts**:
-- `Read-Host`, `pause`, `Get-Credential` (PowerShell) — wait for stdin
-- `read`, `select` (bash) — wait for stdin
-- Any CLI tool launched without `--non-interactive`, `--yes`, or equivalent flag
-
-**Pagers**:
-- `git log`, `git diff`, `git show`, `git blame` without `--no-pager` — launch a pager
-- `less`, `more`, `man` — launch a pager
-- `Get-Content -Wait`, `tail -f` — stream indefinitely
-
-**Unbounded children**:
-- `bun --watch`, `bun test --watch`, `npm run dev`, any `--watch` flag — never terminate
-- `Start-Process` of an editor, browser, or console window — opens a GUI, never returns
-- `Wait-Process` without `-Timeout` — waits forever if the process hangs
-
-**Approval pipelines**:
-- Sequential `run_command` calls where each requires user approval — the agent appears frozen between commands. Batch related commands into a single script or warn the user that multiple approvals will follow
-
-### 4.2 PowerShell-Specific Risks
-
-- `2>&1` with `Blocking: true` in the terminal tool — PowerShell stream merge creates a pipe deadlock. The process exits but the merged buffer never drains. Use `Blocking: false` or drop `2>&1`. For capturing stderr, redirect to a file (`2>err.txt`) and read it after
-- `Invoke-WebRequest` without `-UseBasicParsing` — may launch IE component on older systems
-- `Start-Job` without `Wait-Job -Timeout` — job runs indefinitely
-- `Get-ChildItem -Recurse` on large directory trees — enumerates every file before returning, can take minutes or hang on network shares. Use `rg.exe` instead (see Section 5.6)
-- `Select-String -Path *.md -Recurse` on large trees — same recursive enumeration problem. Use `rg.exe` instead
-
-### 4.3 Build Tool Risks
-
-- `build.bat`, `ship.bat` — often contain `pause` at the end
-- `build.ps1` without `-NonInteractive` — may call `Read-Host` or `ReadKey`
-- `npm install` without `--yes` or `--no-audit` — may prompt for audit, fund, or peer dependency resolution
-- `bunx`, `npx` — may prompt to install a package
-
-### 4.4 Test Runner Risks
-
-- Test suites without `--timeout` — a hanging test hangs the entire suite
-- `bun test` without `--timeout` — default timeout may be too long or absent
-- Integration tests that spawn processes without per-test timeouts and `afterEach` cleanup — orphaned processes accumulate
-
-### 4.5 Git Risks
-
-- `git commit` without `-m` — opens an editor
-- `git rebase -i` — opens an editor
-- `git push` — may wait for credentials
-- `git log`, `git diff`, `git show`, `git blame` without `--no-pager` — launch a pager
+Banned lists, mechanisms, and per-tool behavior are maintained in the skill (agent variants as above). Build the project banned list into the robustness card (that skill's guide, Section 4.3), then reference the card from the hang-safety clause - do not inline command-by-command risk lists into prompts.
 
 ## 5. Safe Command Patterns
 
-### 5.1 Non-Blocking Execution with Caps
+Safe command patterns (non-blocking execution with monitoring, process cleanup, git flags, non-interactive builds, stderr redirection, ripgrep usage) are maintained in @skills:terminal-robustness `TERMINAL_ROBUSTNESS_GUIDES.md` and the agent card templates. Reference them from the robustness card; prompts never repeat the full pattern text.
 
-Run commands non-blocking (if the terminal tool supports it) and poll for completion with a time cap:
-
-```
-Run the test suite as `bun test --timeout 20000 tests/unit tests/integration` non-blocking with a 10-minute cap. Poll for completion. On cap: stop the process tree, record command and cap in PROBLEMS.md, continue.
-```
-
-### 5.2 Process Cleanup
-
-After any command that spawns processes, verify no orphans remain:
-
-```
-After every suite run: `Get-Process [process-name]* -ErrorAction SilentlyContinue` must return nothing. Orphans are stopped and their count goes into the PROGRESS.md line.
-```
-
-### 5.3 Git Commands
-
-Always use `--no-pager` and `-n <N>` for log:
-
-```
-git --no-pager log -n 20
-git --no-pager diff
-git --no-pager show HEAD
-```
-
-### 5.4 Build Commands
-
-Always use non-interactive flags:
-
-```
-pwsh -NoProfile -File build.ps1 -NonInteractive
-npm install --yes --no-audit
-```
-
-### 5.5 Redirecting stderr
-
-Never use `2>&1` with blocking execution. Redirect to a file instead:
-
-```
-bun test --timeout 20000 2>err.txt
-# Read err.txt after completion
-```
-
-### 5.6 Ripgrep for Search Operations
-
-For grepping and file search in large folder structures, use `rg.exe` (ripgrep) instead of `Get-ChildItem -Recurse`, `Select-String -Recurse`, or `Get-Content` pipelines. Ripgrep is a fast, non-hanging search tool that:
-
-- Respects `.gitignore` by default (no scanning `node_modules`, `bin`, `dist`)
-- Returns results incrementally (no full enumeration before output)
-- Handles binary files gracefully (skips them, never hangs)
-- Completes in milliseconds where `Get-ChildItem -Recurse` takes minutes
-
-`rg.exe` is bundled with VS Code-based editors (Devin, Cursor, etc.) at `[EDITOR_INSTALL]\resources\app\node_modules\@vscode\ripgrep-universal\bin\[platform]\rg.exe` where `[platform]` is `win32-x64`, `darwin-x64`, `darwin-arm64`, or `linux-x64`.
-
-**Why not `Get-ChildItem -Recurse`**: PowerShell's `Get-ChildItem -Recurse` enumerates every file in the tree before returning results. On large projects (10k+ files) or network shares, this can take minutes or hang. `Select-String -Recurse` has the same problem — it enumerates first, then searches. Ripgrep walks the tree lazily and returns matches as it finds them.
-
-For full usage examples (grep, file search, ignoring `.gitignore`), see `PROMPTS_EXAMPLE_02-RobustnessCard.md` Section "Search tools".
-
-### 5.7 Agent Tools Over Shell Commands for File Operations
+### 5.1 Agent Tools Over Shell Commands for File Operations
 
 Prompts must direct the agent to use built-in tools (grep_search, read_file, find_by_name, code_search) for file search, read, and list operations (PRMT-CT-12). Shell commands for file operations are a hang source and bypass the agent's file access layer.
 
 **Why this is a robustness concern**: Shell commands like `Get-ChildItem -Recurse`, `Select-String -Recurse`, and `Get-Content` were primary hang sources in a Lana-V2-Dev session. `Get-ChildItem -Recurse` on large trees enumerates every file before returning. `Select-String -Recurse` has the same problem. `Get-Content -Wait` streams indefinitely. Agent built-in tools are non-hanging by design.
 
-**Rule**: Shell commands (Select-String, Get-ChildItem, Get-Content, cat, grep, find, rg.exe) must not appear in prompt bodies for file exploration or reading. They may appear in Verify sections for residual sweeps and explicit command-based checks only.
+**Rule**: Shell commands (Select-String, Get-ChildItem, Get-Content, cat, grep, find, rg.exe) must not appear in prompt bodies for file exploration or reading. Verify sections use `grep_search` for residual sweeps too; only when `grep_search` cannot reach the folder (outside the workspace), `rg.exe` runs inside a tmp script through the supervised runner, never inline.
 
 **Prompt body — use agent tool directives**:
 ```
@@ -288,38 +217,33 @@ Read `src/auth/validator.ts`.
 Find all .ts files in src/ using the find_by_name tool.
 ```
 
-**Verify section — shell commands acceptable for residual sweeps**:
+**Verify section — residual sweep with the agent tool**:
 ```
-Verify: `Select-String -Pattern 'guard_request' -Path src/` returns zero matches.
+Verify: grep_search for 'guard_request' in src/ returns zero matches.
 ```
 
-## 6. Timeout and Cap Patterns
+### 5.2 No Confirmation Prompts
 
-### 6.1 Setting Caps
+A cmdlet that asks a question is a stdin wait (PRMT-HS-06). PowerShell asks without `-Confirm`: `Remove-Item` on a folder that has children and no `-Recurse` prints `Are you sure you want to continue? [Y] Yes [A] Yes to All` and blocks. In a shared terminal the answer can even arrive from another conversation.
 
-Every command that runs a process gets a time cap. The cap depends on the command type:
+**Rule**: a prompt that removes or overwrites files carries `-Recurse -Force` and `-Confirm:$false`; a prompt that writes a tmp script with many cmdlets sets `$ConfirmPreference = 'None'` at the top of the script. The supervised runner sets `$ConfirmPreference = 'None'` in the child, so a missed flag fails loudly instead of waiting.
 
-- **Single test file**: 3-minute cap
-- **Full test suite**: 10-minute cap
-- **Build**: 15-minute cap
-- **Headless application run**: 3-minute cap
-- **Git operations**: 30-second cap (most operations complete in seconds)
+**Prompt body — non-interactive removal**:
+```
+Remove `_agentwork/.tmp_*` with `-Recurse -Force -Confirm:$false`.
+```
 
-**Heuristic**: Set the cap to roughly 3x the command's average duration. If a test suite normally runs in 8 minutes, set the cap to 25 minutes. This gives headroom for slow runs without letting a hung process run indefinitely.
+## 6. Expected Runtimes and Hang Verdict
 
-### 6.2 On-Cap Behavior
+### 6.1 Expected Runtimes
 
-When a command hits its cap:
+Every command that runs a process gets an expected runtime, not a limit. Starting values per command type live in the agent robustness card templates (@skills:terminal-robustness); the project card carries the measured values and notes known silent phases.
 
-1. Send SIGTERM (graceful stop request) — `Stop-Process -Id <pid> -Force` on Windows, `kill -TERM <pid>` on POSIX
-2. Wait 5 seconds for the process to exit cleanly
-3. If still running, send SIGKILL (force-kill, cannot be caught) — `taskkill /T /F /PID <pid>` on Windows, `kill -KILL <pid>` on POSIX
-4. Kill any project-specific orphan processes by name
-5. Record the command, the cap, and the last output lines in PROBLEMS.md
-6. Continue with the next step of the prompt — never re-run the same command blocking
-7. If the same command hangs twice, stop the prompt with a PROBLEMS.md entry
+**Why no time limit**: a limit ends work that would have finished. A test suite that needs 9 minutes under an 8-minute limit is ended at minute 8 and run again: 17 minutes instead of 9, and the same can happen again. The expected runtime only tells the agent when to start reading the liveness signals.
 
-**Why escalation**: SIGTERM gives the process a chance to clean up (flush buffers, release locks, write state). SIGKILL is immediate and cannot be caught — the process gets no cleanup opportunity. Direct SIGKILL can leave resources locked, files half-written, and ports in a dirty state. The `timeout` command uses this exact pattern: SIGTERM first, then SIGKILL after a grace period.
+### 6.2 Hang Verdict
+
+The supervised runner has no deadline. It logs `ALIVE` lines (CPU time, output size); the agent ends a command only when the evidence shows a hang (`agent-behavior.md` Terminal Hang Prevention step 5) by creating the stop file, and the runner then kills the whole process tree and writes `KILLED`. The runtime-check line (Section 2b) records the failure in the Fails card and stops the prompt on a repeat. Prompts carry no separate hang or kill text.
 
 ### 6.3 Per-Test Timeouts
 
@@ -340,9 +264,9 @@ Verification sections must run specific test files, not the full test suite, dur
 Verify: Run `bun test tests/unit/auth.test.ts tests/unit/token_validator.test.ts`. All tests pass.
 ```
 
-**Final verification — full suite acceptable with cap**:
+**Final verification — full suite acceptable**:
 ```
-Verify: Run `bun test --timeout 20000` non-blocking with a 10-minute cap. All tests pass.
+Verify: Run `bun test --timeout 20000` (per-test timeout; expected runtime of the full suite from the robustness card). All tests pass.
 ```
 
 **Rule**: Bare `bun test` or `npm test` (full suite) in implementation prompt verification is a PRMT-HS-09 violation. Always scope to specific test files during implementation. Full suite only in the final verification step of a sequence.
@@ -372,7 +296,7 @@ Verify: spec FR-03 text matches code implementation. Run `bun tsc --noEmit` — 
 When a prompt removes concepts (old protocol, old naming), include a residual sweep:
 
 ```
-Verify: `Select-String -Pattern 'old_term'` returns zero matches in src/ and outside Document History in specs.
+Verify: grep_search for 'old_term' returns zero matches in src/ and outside Document History in specs.
 ```
 
 ### 7.4 Naming Convention Checks
@@ -393,17 +317,22 @@ Verify: Confirm STRUT step [prior step ID] is `[x]` in [STRUT filename].
 
 ### 7.6 Interleaved Verification Prompts as Drift Prevention
 
-Sequences with 4 or more implementation prompts must include interleaved verification prompts every 2-3 implementation prompts (PRMT-SQ-04). These are verification-only prompts that run `/verify` against the planning document and `/fix` to address gaps — not implementation prompts with verification sections.
+Insert a verification prompt after every checkpoint interval (Items 8: 3 implementation prompts, Items 6: 2, Items 5 or less: 1) plus a final checkpoint per file (PRMT-SQ-04, `PROMPTS_GUIDES.md` Section 3a). These are verification-only prompts that run `/verify` against the planning document and `/fix` to address gaps — not implementation prompts with verification sections.
 
-**Why this is a robustness concern**: Without interleaved checkpoints, spec-code drift accumulates silently. A Lana-V2-Dev SecurityRemediation sequence had 5 sub-chains where drift was only caught at the end, requiring rework across the full sequence. Interleaved verification limits blast radius to 2-3 prompts.
+**Why this is a robustness concern**: Without interleaved checkpoints, spec-code drift accumulates silently. An observed security remediation sequence had 5 sub-chains where drift was only caught at the end, requiring rework across the full sequence. Interleaved verification limits blast radius to one checkpoint interval.
 
 **Verification prompt template**:
 ```
-Read `__CARD_00-Rules.md` and `__STRUT_[Topic].md`. Treat earlier conversation as compacted. Verification checkpoint after prompts [N]-[M].
+[NN]-[Topic] [ NN / NN ] - Verification Checkpoint [N]
+
+Session: `[SESSION_FOLDER]`
+Working folder: `[WORKING_FOLDER]`
+
+Read `__CARD_00-Rules.md` and `[STRUT file]`. Treat earlier conversation as compacted. Verification checkpoint after prompts [N]-[M].
 
 /verify
 
-current state against `__STRUT_[Topic].md` for prompts executed so far.
+current state against `[STRUT file]` for prompts executed so far.
 
 /fix
 
@@ -411,39 +340,15 @@ all gaps and remaining work.
 ```
 
 **Key properties**:
-- Self-contained opening reads rules card and planning document (PRMT-SC-01)
+- Prompt Marker (PRMT-FT-10), Session Anchor (PRMT-SC-08), self-contained opening reads rules card and planning document (PRMT-SC-01)
 - `/verify` and `/fix` are standalone workflow calls (PRMT-CT-08)
 - No implementation content — no code, tests, or builds
-- Does NOT count toward chain length limit (PRMT-SC-04)
+- Does NOT count toward the 10 implementation prompts per file (PRMT-SC-04)
 - Heading: `## Verification Checkpoint N` (not `## Prompt N`)
 
 ## 8. Project-Specific Banned Lists
 
-The hang-safety clause needs a project-specific banned list. Build it by scanning the project for commands that wait on stdin, launch pagers, or run unbounded children.
-
-### 8.1 How to Build the Banned List
-
-1. Search the project for scripts containing `pause`, `Read-Host`, `ReadKey`, `Get-Credential`
-2. Search for CLI entry points that read stdin when no arguments are provided
-3. Search for `--watch` flags in package.json scripts
-4. Search for `.bat` files (often contain `pause`)
-5. Test each suspicious command with a 5-second timeout — if it hangs, add it to the banned list
-
-### 8.2 Banned List Format in Prompts
-
-List banned commands by their invocation pattern, not by filename:
-
-```
-Banned: build.bat, ship.bat (contain pause); app.exe without -p or --prompt-file (interactive console); bun --watch (never terminates); 2>&1 with Blocking:true (pipe deadlock)
-```
-
-### 8.3 Always-Rules
-
-After the banned list, include "always" rules for safe alternatives:
-
-```
-Always: test suites run as `bun test --timeout 20000` non-blocking with 10-minute cap; builds run as `pwsh -NoProfile -File build.ps1 -NonInteractive`; git commands use `--no-pager`; stray processes stopped after every run.
-```
+The banned list lives in the project robustness card, not in the prompt. `/write-prompts` Step 1 creates or loads the card via @skills:terminal-robustness (copy the agent's `ROBUSTNESS_CARD_TEMPLATE.md`, extend with project entries, follow the card's build procedure). The hang-safety clause references the card by filename; prompts never inline the full list.
 
 ## 9. Lessons from a Harness Rewrite Session
 
@@ -453,7 +358,7 @@ A harness rewrite session (2026-09-07) used 5 prompt files with 25+ prompts. One
 
 **What**: `bun test --timeout 20000 tests/unit/prompt_assemble.test.ts 2>&1` with `Blocking: true` caused an indefinite hang. The same command without `2>&1` completed in 182ms.
 
-**Root cause**: PowerShell `2>&1` merges stderr into stdout at the OS pipe level. The terminal tool reads stdout to completion before returning, but the merged stream's buffering behavior creates a deadlock where the process has exited but the pipe buffer is not fully drained. This is a well-documented Windows pipe deadlock pattern: reading one stream to completion before starting the other deadlocks when the unread stream fills its pipe buffer.
+**Root cause**: confirmed empirically - the pwsh merge-point mechanism (backpressure hang or OutOfMemoryException with corrupted exit code). Mechanism and evidence: @skills:terminal-robustness `DevinCascade/TERMINAL_ROBUSTNESS_GUIDES.md`.
 
 **Prevention**: The banned list must include `2>&1` with `Blocking: true`. For capturing stderr, redirect to a file.
 
@@ -500,138 +405,43 @@ The findings card recorded all 16 issues above. Later prompts loaded it and:
 
 Without the card, these issues would have been discovered only at the final validation — too late to fix without re-running earlier prompts.
 
-## 10. Robustness Clause Examples
+## 10. Standing-Constraints Reference Examples
 
-### 10.1 Minimal Clause (Simple Project)
-
-```
-Hang safety: no command may wait for stdin, a pager, or an unbounded child. Banned: git log without --no-pager, npm install without --yes. Test suites run with a 5-minute cap. On cap: kill, record in PROBLEMS.md, continue.
-
-Findings card: Load and update `__CARD_[TOPIC]-Findings.md`. File glitches, spec-code mismatches, and unexpected findings. Read at prompt startup for unresolved entries from prior prompts.
-```
-
-### 10.2 Full Clause (Complex Project with Build Tools and Cards)
+### 10.1 Implementation Prompt (Standard)
 
 ```
-Hang safety: no command may wait for a key, stdin, a pager, or an unbounded child. Banned: build.bat, ship.bat (contain pause); app.exe without -p or --prompt-file (interactive console); bun --watch (never terminates); 2>&1 with Blocking:true (pipe deadlock); git log without --no-pager; Read-Host, pause, Get-Credential. Always: test suites run as `bun test --timeout 20000` non-blocking with 10-minute cap; builds run as `pwsh -NoProfile -File build.ps1 -NonInteractive`; git commands use `--no-pager`; stray processes stopped after every run. On a cap: stop the process tree, record command and cap in PROBLEMS.md, continue.
-
-Findings card: Load and update `__CARD_[TOPIC]-Findings.md`. File every test failure that required a code fix, every spec-code mismatch, every naming convention violation, and every STRUT sequencing issue. Read the card at prompt startup for unresolved entries from prior prompts.
+- Execute without asking for confirmation
+- Standing constraints: __CARD_00-Rules.md section "Standing constraints"
 ```
 
-### 10.3 Clause for a Research Prompt (No Builds)
+### 10.2 Research Prompt (No Builds)
 
-```
-Hang safety: no command may wait for stdin or a pager. Banned: git log without --no-pager. File reads use `read_file` tool, not `Get-Content -Wait`.
+Same two lines if the prompt runs any command; prompts that only read files with agent tools are exempt (Section 2).
 
-Findings card: Load and update `__CARD_[TOPIC]-Findings.md`. File unexpected findings for later prompts.
-```
+## 11. Timeout Execution
 
-## 11. Timeout Execution Pattern
-
-When a command has no native safe parameter (e.g., `Get-Content` on a large or locked file), wrap it in a separate process with a timeout. This is the safety net below the always rules — it catches hangs that the banned list and safe alternatives don't prevent.
-
-### 11.1 Standard Pattern: Start-Process + WaitForExit
-
-This is the most robust pattern for prompt sequences. It runs the command in a separate process, redirects stderr to a file (no pipe deadlock), and kills the process tree on timeout.
-
-**Helper function** (define once at top of prompt or in robustness card):
-
-```powershell
-function Stop-ProcessTree {
-  param([int]$ProcessId)
-  $children = Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq $ProcessId }
-  foreach ($child in $children) { Stop-ProcessTree -ProcessId $child.ProcessId }
-  try { Stop-Process -Id $ProcessId -Force } catch {}
-}
-```
-
-**Timeout wrapper**:
-
-```powershell
-$proc = Start-Process -FilePath "pwsh" -ArgumentList "-NoProfile","-Command", "<command>" -PassThru -NoNewWindow -RedirectStandardOutput ".tmp_cmd_stdout.txt" -RedirectStandardError ".tmp_cmd_stderr.txt"
-if (-not $proc.WaitForExit(<cap_ms>)) {
-  Stop-ProcessTree -ProcessId $proc.Id
-  Write-Host "TIMEOUT: <command> exceeded <cap> cap"
-} else {
-  (Get-Content ".tmp_cmd_stdout.txt" -Raw) ?? ''
-}
-```
-
-### 11.2 Why This Pattern
-
-- **Recursive process tree kill** `[TESTED]`: `Stop-ProcessTree` recurses through children and grandchildren. `Stop-Job` does not kill children. A flat `Get-CimInstance` query only gets direct children — grandchildren survive.
-- **No pipe deadlock** `[TESTED]`: stderr goes to file via `-RedirectStandardError`, never merged with `2>&1` (see Section 5.5 for the principle).
-- **Self-contained** `[TESTED]`: timeout + kill + record happens in one block. No agent cooperation needed. Works in headless prompt sequences.
-- **Separate process isolation** `[TESTED]`: if the command hangs, the main session is not blocked.
-- **Null-safe output** `[TESTED]`: `Get-Content -Raw` returns `$null` on empty files (e.g., command produced no stdout). Use `?? ''` to avoid method-call-on-null errors.
-- **Dead-PID safe** `[TESTED]`: `Stop-ProcessTree` wraps `Stop-Process` in `try/catch` — if the process already exited between the timeout check and the kill, no crash.
-- **Direct kill, no SIGTERM escalation**: unlike Section 6.2's general on-cap pattern (SIGTERM → wait 5s → SIGKILL), the timeout pattern kills immediately with `Stop-Process -Force` (PowerShell equivalent of `taskkill /T /F`). Rationale: the process is already hung — a 5-second grace period only delays the inevitable and risks re-hang on cleanup.
-
-### 11.3 Two-Tier Defense
-
-The timeout pattern is the **second tier**. The first tier is the always rules in the robustness card:
-
-1. **Always rules** (prevent the hang): use `-TotalCount` for `Get-Content`, `--no-pager` for git, `--ci` for jest, `--yes` for npx
-2. **Timeout cap** (catch the unexpected): wrap commands that have no native safe parameter, or where the safe parameter might not be enough (locked files, network hangs)
-
-### 11.4 Example: Get-Content Hang
-
-`Get-Content` with `| Select-Object -First 50` can hang on large or locked files because the pipeline buffers internally before `Select-Object` can signal "stop".
-
-**Root-cause fix** (tier 1): use `-TotalCount` — stops reading at the provider level:
-```powershell
-Get-Content "file.md" -TotalCount 50
-```
-
-**Timeout wrapper** (tier 2): when `-TotalCount` is not available or the file might be locked:
-```powershell
-$proc = Start-Process -FilePath "pwsh" -ArgumentList "-NoProfile","-Command", "Get-Content 'file.md' -TotalCount 50" -PassThru -NoNewWindow -RedirectStandardOutput ".tmp_gc_stdout.txt" -RedirectStandardError ".tmp_gc_stderr.txt"
-if (-not $proc.WaitForExit(30000)) {
-  Stop-ProcessTree -ProcessId $proc.Id
-  Write-Host "TIMEOUT: Get-Content exceeded 30s cap — file may be locked"
-} else {
-  (Get-Content ".tmp_gc_stdout.txt" -Raw) ?? ''
-}
-```
-
-### 11.5 Gotchas `[TESTED]`
-
-- **Quote escaping** `[TESTED]`: `Start-Process -ArgumentList` strips double quotes inside the `-Command` string. Use single quotes for string literals inside the command: `'Get-Content ''file.md'' -TotalCount 50'` (doubled single quotes in single-quoted strings).
-- **Write-Error vs stderr** `[TESTED]`: PowerShell `Write-Error` writes to the error stream, not OS stderr. `[Console]::Error.WriteLine()` writes to actual stderr (captured by `-RedirectStandardError`).
-- **Orphaned children** `[TESTED]`: when a parent exits fast (e.g., `cmd /c start /b pwsh ...`), children become orphaned — their parent PID no longer maps to a running process. `Stop-ProcessTree` cannot find them. After killing the tree, sweep for survivors by command-line pattern: `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*<pattern>*' }` and kill them.
-- **Empty output files** `[TESTED]`: `Get-Content -Raw` on an empty file returns `$null`, not `''`. Always use `?? ''` before calling `.Trim()` or other string methods.
-
-### 11.6 Pattern in the Robustness Card
-
-The robustness card includes the timeout pattern in an `Execution pattern` section so prompts reference it instead of repeating the full PowerShell block:
-
-```markdown
-## Execution pattern
-
-Hang-risky commands execute via Start-Process + WaitForExit with process-tree kill on timeout. See timeout pattern in this card. Time caps per command type listed above.
-```
-
-The prompt's hang-safety clause references this: "Hang-risky commands use the timeout pattern from `__CARD_01-Robustness.md`."
+The supervised runner `run-supervised.ps1` (@skills:terminal-robustness) is the only supervision mechanism (containment, liveness log, kill on a hang verdict; no deadline); its call line lives in `agent-behavior.md` Terminal Hang Prevention. Prompts never contain a timeout pattern, a kill procedure, or a runner call line.
 
 ## 12. Review Checklist
 
 Before considering a prompt file complete, verify robustness:
 
 **Hang-safety**:
-- [ ] Every implementation prompt includes a hang-safety clause (PRMT-HS-01)
-- [ ] The clause names project-specific banned commands (PRMT-HS-02)
-- [ ] The clause specifies time caps for command execution (PRMT-HS-03)
-- [ ] The clause specifies on-cap behavior: kill, record, continue (PRMT-HS-04)
-- [ ] The clause specifies process cleanup after command execution (PRMT-HS-05)
-- [ ] No prompt contains a bare `2>&1` without noting the `Blocking: false` requirement (PRMT-HS-06)
-- [ ] No prompt contains `git log`, `git diff`, `git show` without `--no-pager` (PRMT-HS-06)
-- [ ] Hang-risky commands without native safe parameters use the Start-Process + WaitForExit timeout pattern (PRMT-HS-03)
+- [ ] Every implementation prompt references `__CARD_00-Rules.md` section "Standing constraints" for mechanical constraints (PRMT-ST-02, FR-60)
+- [ ] Every implementation prompt includes the one-line hang-safety clause referencing `agent-behavior.md` and the robustness card (PRMT-HS-01, PRMT-HS-02)
+- [ ] Expected runtimes live in the robustness card, not in prompts; prompts with an unusual command name its expected seconds; no prompt sets a time limit for a command (PRMT-HS-03)
+- [ ] No prompt restates hang-verdict, kill, or cleanup procedures (PRMT-HS-04, PRMT-HS-05)
+- [ ] No prompt contains `2>&1`, `git log`, `git diff`, `git show` without `--no-pager` (PRMT-HS-06)
+- [ ] No prompt contains a command that can ask a confirmation question; file removal carries `-Recurse -Force -Confirm:$false` (PRMT-HS-06)
+- [ ] Every implementation prompt includes exactly one runtime-check line pointing to the Fails card; the Fails card exists in `_agentwork/` (PRMT-RB-08)
 - [ ] No shell commands for file search/read in prompt bodies — agent tools only (PRMT-CT-12)
+- [ ] Card `## Agent tool limits` equals the writing agent's rule; file-writing prompts reference it; no token numbers in prompts (PRMT-HS-11)
+- [ ] Cascade: prompts touching German law carry the `gesetze-im-internet.de` site ban (Section 2)
 - [ ] Document History timestamps use request metadata, not extrapolated times (PRMT-CT-13)
 - [ ] Banned-term sweep recordings describe pattern shape, do not spell banned literals (PRMT-CT-14)
 - [ ] Verification runs specific test files, not full suite, during implementation steps (PRMT-HS-09)
 - [ ] Verify section checks spec-code consistency when prompt changes code with associated spec (PRMT-HS-10)
-- [ ] Sequences with 4+ implementation prompts include interleaved verification prompts every 2-3 prompts (PRMT-SQ-04)
+- [ ] Verification checkpoints after every checkpoint interval plus a final checkpoint per file (PRMT-SQ-04)
 - [ ] Every implementation prompt includes "Execute without asking for confirmation" in Constraints (PRMT-EX-03)
 
 **Verification depth**:
@@ -652,7 +462,7 @@ Before considering a prompt file complete, verify robustness:
 
 Worked examples for card types referenced in this guide:
 
-- `PROMPTS_EXAMPLE_02-RobustnessCard.md` — complete `__CARD_01-Robustness.md` with banned commands, time caps, always rules, on-cap behavior
+- Robustness card and Fails card structure: @skills:terminal-robustness `ROBUSTNESS_CARD_SKELETON.md` + agent `ROBUSTNESS_CARD_TEMPLATE.md`
 - `PROMPTS_EXAMPLE_03-FindingsCard.md` — complete `__CARD_[TOPIC]-Findings.md` with resolved glitches, unresolved blocker, six-field entry format
 
 Load these when authoring cards for a new prompt sequence. The examples are not mandatory reads — load them when unfamiliar with card structure or when a sequence has complex robustness requirements.

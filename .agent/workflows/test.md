@@ -5,14 +5,18 @@ auto_execution_mode: 3
 
 # Test Workflow
 
+**Goal**: Tests run for the detected scope with results reported.
+
+**Why**: Untested changes ship defects.
+
 Run tests based on scope and context.
 
 ## Required Skills
 
 Invoke based on context:
-- @ms-playwright-mcp for UI testing
-- @write-documents for documenting problems and failures
-- @coding-conventions for code verification
+- @skills:ms-playwright-mcp for UI testing
+- @skills:write-documents for documenting problems and failures
+- @skills:coding-conventions for code verification
 
 ## Workflow
 
@@ -34,7 +38,7 @@ Invoke based on context:
 
 - Always run tests before committing
 - Use existing test infrastructure when available
-- Clean up `.tmp_*` test files after completion
+- Clean up `_agentwork/.tmp_*` test files and their output files after completion
 - Document flaky tests in PROBLEMS.md with reproduction steps
 
 # CONTEXT-SPECIFIC
@@ -55,7 +59,7 @@ Test code against IMPL and TEST plans.
 
 1. Gather test cases from TEST plan (or IMPL if no TEST)
 2. Run tests using existing test framework or temporary scripts
-3. For temporary scripts: prefix with `.tmp_` for cleanup
+3. For temporary scripts: write `_agentwork/.tmp_*` and run per `agent-behavior.md` Terminal Hang Prevention (output redirected to `_agentwork/.tmp_` files, read with `read_file`)
 4. Verify all test cases pass
 5. Document problems in PROBLEMS.md and failures in FAILS.md
 
@@ -78,3 +82,7 @@ Test if deployment succeeded.
 3. Test core functionality works in deployed environment
 4. Verify no errors in deployment logs
 5. Document deployment issues in PROBLEMS.md
+
+## No Context Match
+
+If no test scope is detected, run Code Testing and report the detected scope.

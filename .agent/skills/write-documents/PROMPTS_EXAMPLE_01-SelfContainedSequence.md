@@ -6,19 +6,49 @@ Demonstrates a 3-prompt self-contained sequence for a generic API module setup t
 
 This example shows how to write a prompt sequence where each prompt is self-contained: it carries its own context-loading directive, treats earlier conversation as compacted, and names its dependencies by file path. The sequence is anchored by a STRUT planning document and uses context cards for shared state.
 
-The task: create a generic REST API module with user endpoints. Three prompts cover analysis, implementation, and testing. The sequence stays under 6 steps (PRMT-SC-04) and uses `effort: high` in frontmatter, so fewer prompts are needed.
+The task: create a generic REST API module with user endpoints. Three prompts cover analysis, implementation, and testing. The sequence stays within 10 implementation prompts per file (PRMT-SC-04) and uses `effort: high` in frontmatter, so fewer prompts are needed.
+
+## Card 00 Example
+
+`````markdown
+# __CARD_00-Rules.md for SetupApiModule
+
+## Standing constraints
+
+- Findings card: `__CARD_SetupApi-Findings.md`
+- Fails card: `__CARD_SetupApi-Fails.md`
+- Robustness card: `__CARD_SetupApi-Robustness.md`
+- All file operations stay within the declared working folder unless an absolute path outside it is named in the prompt
+- Re-running a prompt must not corrupt state or waste cost: `prompt-protocol.py start` stops a done step; valid existing outputs are skipped
+- Hang safety: commands per `agent-behavior.md` Terminal Hang Prevention (supervised runner); expected runtimes and banned commands per `_agentwork/__CARD_SetupApi-Robustness.md`
+- Runtime check: before each command state expected seconds, check the "Never again" list in `_agentwork/__CARD_SetupApi-Fails.md`, read `ALIVE` lines, end only on a hang verdict
+
+## 3. Start-of-prompt protocol
+
+1. Run `prompt-protocol.py start --session [SESSION_FOLDER] --working [WORKING_FOLDER] --step [STEP] --prompt-file [FILE] --card __CARD_SetupApi-Findings.md --prior [prior paths]`
+2. Read `__CARD_00-Rules.md` section "Standing constraints" and the cards the prompt names
+3. Read `DATA:` findings and `never_again` lines from the `start` output
+4. This prompt has execution authority (PRMT-EX-03). Do not ask for confirmation before executing. Execute within the Constraints section boundaries.
+
+## 4. End-of-prompt protocol
+
+1. File glitches and findings in `__CARD_SetupApi-Findings.md`
+2. Run `prompt-protocol.py end --session [SESSION_FOLDER] --working [WORKING_FOLDER] --step [STEP] --prompt-file [FILE] --paths [changed paths]`
+3. Read `DATA:` unrelated_changes from the `end` output
+`````
 
 ## Document
 
 `````markdown
 ---
-intended_model: claude-sonnet-4-5
-context_window_size: 200k
+intended_model: claude-sonnet-5
+context_window_size: 1M
 effort: high
 prompt_system: IPPS
 ---
 
 <!-- Planning document: __STRUT_SetupApiModule.md, phases P1-P3
+Budget (PROMPTS_GUIDES.md Section 1g): model row claude-sonnet-5, generation G08, effort high, effective rung G08, explicitness outcome, Items 6, task 1.5 HWH (Human Work Hours) (P1 0.5, P2 0.5, P3 0.5), 3 implementation prompts, estimated cost $5.40
 Each prompt implements one phase of the STRUT plan.
 Read the STRUT plan and __CARD_00-Rules.md before starting each prompt. -->
 
@@ -27,7 +57,10 @@ Read the STRUT plan and __CARD_00-Rules.md before starting each prompt. -->
 <!-- P1 [ANALYZE]: Read requirements and design the API module structure -->
 
 ```
-Setup API Module [ 01 / 03 ] - Analyze API requirements
+01-ApiMod-Setup [ 01 / 03 ] - Analyze API requirements
+
+Session: `E:\Dev\ProjectX\_2026-10-18_ApiSetup`
+Working folder: `E:\Dev\ProjectX\_2026-10-18_ApiSetup`
 
 Read `__CARD_00-Rules.md` and `__STRUT_SetupApiModule.md` step P1-S1. Treat earlier conversation as compacted. Step P1-S1.
 Planning document: `__STRUT_SetupApiModule.md`, step P1-S1.
@@ -38,11 +71,13 @@ Constraints:
 - Do not write any implementation code in this step
 - Do not modify existing project configuration files
 - Execute without asking for confirmation
-- Re-running this prompt must not corrupt state or waste cost: if `_INFO_ApiDesign.md` already exists and contains the endpoint list, skip
-
-Findings card: `__CARD_SetupApi-Findings.md`
+- Standing constraints: `__CARD_00-Rules.md` section "Standing constraints"
 
 Verify: `_INFO_ApiDesign.md` exists with sections for endpoints, schemas, error codes, and data model.
+
+Start: Run `prompt-protocol.py start --session E:\Dev\ProjectX\_2026-10-18_ApiSetup --working E:\Dev\ProjectX\_2026-10-18_ApiSetup --step P1-S1 --prompt-file _PROMPTS_01-ApiMod-Setup.md --card __CARD_SetupApi-Findings.md`
+
+End: Run `prompt-protocol.py end --session E:\Dev\ProjectX\_2026-10-18_ApiSetup --working E:\Dev\ProjectX\_2026-10-18_ApiSetup --step P1-S1 --prompt-file _PROMPTS_01-ApiMod-Setup.md --paths _INFO_ApiDesign.md`
 ```
 
 ---
@@ -52,7 +87,10 @@ Verify: `_INFO_ApiDesign.md` exists with sections for endpoints, schemas, error 
 <!-- P2 [IMPLEMENT]: Create the API module based on the design from P1 -->
 
 ```
-Setup API Module [ 02 / 03 ] - Implement API module
+01-ApiMod-Setup [ 02 / 03 ] - Implement API module
+
+Session: `E:\Dev\ProjectX\_2026-10-18_ApiSetup`
+Working folder: `E:\Dev\ProjectX\_2026-10-18_ApiSetup`
 
 Read `__CARD_00-Rules.md`, `__STRUT_SetupApiModule.md` step P2-S1, and `_INFO_ApiDesign.md` section 1. Treat earlier conversation as compacted. Step P2-S1.
 Planning document: `__STRUT_SetupApiModule.md`, step P2-S1.
@@ -64,12 +102,13 @@ Constraints:
 - Do not add new npm dependencies
 - Follow the existing project patterns in `src/modules/`
 - Execute without asking for confirmation
-- Re-running this prompt must not corrupt state or waste cost: if `src/modules/users/routes.ts` already exists and passes type checking, skip
-- Hang safety: no command may wait for stdin, a pager, or an unbounded child. Banned: see `__CARD_01-Robustness.md`. 10 min cap. On cap: kill, record in PROBLEMS.md, continue.
-
-Findings card: `__CARD_SetupApi-Findings.md`
+- Standing constraints: `__CARD_00-Rules.md` section "Standing constraints"
 
 Verify: `src/modules/users/routes.ts` and `src/modules/users/validator.ts` exist. Run `npx tsc --noEmit`. No type errors.
+
+Start: Run `prompt-protocol.py start --session E:\Dev\ProjectX\_2026-10-18_ApiSetup --working E:\Dev\ProjectX\_2026-10-18_ApiSetup --step P2-S1 --prompt-file _PROMPTS_01-ApiMod-Setup.md --card __CARD_SetupApi-Findings.md --prior _INFO_ApiDesign.md`
+
+End: Run `prompt-protocol.py end --session E:\Dev\ProjectX\_2026-10-18_ApiSetup --working E:\Dev\ProjectX\_2026-10-18_ApiSetup --step P2-S1 --prompt-file _PROMPTS_01-ApiMod-Setup.md --paths src/modules/users/routes.ts --paths src/modules/users/validator.ts`
 ```
 
 ---
@@ -79,7 +118,10 @@ Verify: `src/modules/users/routes.ts` and `src/modules/users/validator.ts` exist
 <!-- P3 [TEST]: Write integration tests for the API module and run them -->
 
 ```
-Setup API Module [ 03 / 03 ] - Write and run tests
+01-ApiMod-Setup [ 03 / 03 ] - Write and run tests
+
+Session: `E:\Dev\ProjectX\_2026-10-18_ApiSetup`
+Working folder: `E:\Dev\ProjectX\_2026-10-18_ApiSetup`
 
 Read `__CARD_00-Rules.md`, `__STRUT_SetupApiModule.md` step P3-S1, `_INFO_ApiDesign.md` section 2, and `src/modules/users/routes.ts`. Treat earlier conversation as compacted. Step P3-S1.
 Planning document: `__STRUT_SetupApiModule.md`, step P3-S1.
@@ -91,12 +133,13 @@ Constraints:
 - Do not modify existing test files
 - Use the existing test framework and patterns in `tests/`
 - Execute without asking for confirmation
-- Re-running this prompt must not corrupt state or waste cost: if `tests/modules/users.test.ts` already exists and tests pass, skip
-- Hang safety: no command may wait for stdin, a pager, or an unbounded child. Banned: see `__CARD_01-Robustness.md`. 10 min cap. On cap: kill, record in PROBLEMS.md, continue.
-
-Findings card: `__CARD_SetupApi-Findings.md`
+- Standing constraints: `__CARD_00-Rules.md` section "Standing constraints"
 
 Verify: Run `npx jest tests/modules/users.test.ts`. All tests pass. Test file covers all 5 endpoints with success and error cases.
+
+Start: Run `prompt-protocol.py start --session E:\Dev\ProjectX\_2026-10-18_ApiSetup --working E:\Dev\ProjectX\_2026-10-18_ApiSetup --step P3-S1 --prompt-file _PROMPTS_01-ApiMod-Setup.md --card __CARD_SetupApi-Findings.md --prior src/modules/users/routes.ts --prior src/modules/users/validator.ts`
+
+End: Run `prompt-protocol.py end --session E:\Dev\ProjectX\_2026-10-18_ApiSetup --working E:\Dev\ProjectX\_2026-10-18_ApiSetup --step P3-S1 --prompt-file _PROMPTS_01-ApiMod-Setup.md --paths tests/modules/users.test.ts`
 ```
 `````
 
@@ -106,8 +149,9 @@ Verify: Run `npx jest tests/modules/users.test.ts`. All tests pass. Test file co
 - **STRUT planning document as anchor**: Every prompt references `__STRUT_SetupApiModule.md` by filename and step ID. This enables progress tracking and resume after context reset (PRMT-SC-06).
 - **Context card for shared rules**: `__CARD_00-Rules.md` is read at the start of every prompt. This avoids repeating standing rules in each prompt body and keeps prompt density under 8 instructions (PRMT-ST-05).
 - **Design document as inter-prompt dependency**: Prompt 2 and 3 reference `_INFO_ApiDesign.md` by filename and section, not "the previous step". This satisfies the no-conversation-dependency rule (PRMT-SC-02).
-- **Idempotency constraints in implementation prompts**: Prompts 2 and 3 include "if the output file already exists and passes validation, skip" as idempotency constraints. Prompt 1 is an analysis prompt (no file modifications beyond writing a design doc) but still includes idempotency for the design file (PRMT-SC-03).
+- **Idempotency via protocol**: `prompt-protocol.py start` stops a done step; each prompt skips outputs that already exist and pass validation. Task constraints focus on what NOT to do (PRMT-SC-03).
 - **5-backtick outer fence**: The document uses 5 backticks for the outer fence because the inner prompts use 3-backtick fences. This satisfies PRMT-FT-02 (outer exceeds deepest inner).
-- **Execution authority** (PRMT-EX-03): All 3 prompts include "Execute without asking for confirmation" in Constraints. This prevents the agent from pausing to ask for confirmation, which hangs the sequence.
-- **Hang-safety clause in implementation prompts**: Prompts 2 and 3 include a hang-safety clause referencing `__CARD_01-Robustness.md` for the banned command list. Prompt 1 is analysis-only (no commands that could hang) so no hang-safety clause is needed (PRMT-HS-01).
-- **Findings card directive**: All 3 prompts include `Findings card: __CARD_SetupApi-Findings.md` after Constraints. This ensures glitches are filed in the card before end-of-prompt commit (PRMT-RB-02).
+- **Execution authority** (PRMT-EX-03): All 3 prompts include "Execute without asking for confirmation" in Constraints.
+- **Standing constraints in card 00**: Hang-safety, runtime checks, findings card, and file-scope rules live in `__CARD_00-Rules.md` section "Standing constraints". Each prompt references the section with one line (PRMT-ST-02, PRMT-HS-01, PRMT-RB-02).
+- **Start/End protocol calls**: Every implementation prompt calls `prompt-protocol.py start` before work and `prompt-protocol.py end` before finishing, with `--prior` and `--paths` values (PRMT-RB-06, FR-55).
+- **Session and working folder**: All 3 prompts declare `Session:` and `Working folder:` with absolute paths after the Prompt Marker. The file-scope rule lives in card 00 (PRMT-SC-08).

@@ -5,23 +5,28 @@ auto_execution_mode: 3
 
 # Write Test Plan Workflow
 
+**Goal**: Test plan derived from a specification.
+
+**Why**: Test cases traced to requirements expose uncovered behavior.
+
 Create test plans from specifications.
 
 ## Required Skills
 
-- @write-documents for document structure and formatting rules
+- @skills:write-documents for document structure and formatting rules
 
 ## MUST-NOT-FORGET
 
+- Final message starts with `Deliverables`: clickable workspace-relative paths (backticked, forward slashes) of main output files + short purpose (`agent-behavior.md` Deliverables first)
 - Run `/verify` after plan complete
 - **NEVER modify tracking documents** (PROGRESS.md, PROBLEMS.md, NOTES.md, FAILS.md). Write-* workflows create NEW files only. Tracking docs are session state, not agent operation artifacts.
-- Pre-Write Privacy Gate (`agent-behavior.md`): General-purpose documents → all content generic. ILLUSTRATIVE content in any file → examples generic. Assess context BEFORE writing.
+- Pre-Write Privacy Gate (`file-and-data-conventions.md`): General-purpose documents → all content generic. ILLUSTRATIVE content in any file → examples generic. Assess context BEFORE writing.
 
 ## Prerequisites
 
 - Specification exists (`_SPEC_[COMPONENT].md`)
 - Implementation plan exists (`_IMPL_[COMPONENT].md`) - optional
-- Read @write-documents skill
+- Read @skills:write-documents skill
 
 ## Steps
 

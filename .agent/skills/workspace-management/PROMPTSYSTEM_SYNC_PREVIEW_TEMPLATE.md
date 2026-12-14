@@ -2,6 +2,7 @@
 <!-- Instance naming: present in chat, not saved as file -->
 <!-- Usage: Agent fills this template from sync.ps1 -diff output and presents in chat before -execute -->
 <!-- Preview format is mandatory — do NOT hand-format. Use sync.ps1 -diff output to fill. -->
+<!-- Multi-repo runs: one inline sync.ps1 call per repo config (see sync.md "Multi-Repo Run"). Never Start-Process, never capture sync.ps1 output in a loop variable, never -execute with an empty -config. -->
 
 # Sync Preview: [SOURCE_PATH] to [N] target(s)
 
@@ -84,7 +85,7 @@
   - Delete: 2 deprecated files
       workflows\workspace-create.md
       skills\workspace-management\WORKSPACE_CREATION_QUESTIONNAIRE.md
-  - Excluded skills: llm-transcription, youtube-downloader, travel-info
+  - Excluded skills: llm-tools, youtube-downloader, travel-info
 
 .devin
   - Add: 158 new files
@@ -95,7 +96,7 @@
       workflows\cleanup.md
       skills\coding-conventions\SKILL.md
       skills\coding-conventions\PYTHON-RULES.md
-  - Excluded skills: llm-transcription, youtube-downloader, travel-info, hosting, seo-tools, pdf-tools, image-tools, google-account, llm-computer-use, llm-evaluation, ms-playwright-mcp, playwriter-mcp, windows-desktop-control, devin-auto-model-switcher
+  - Excluded skills: llm-tools, youtube-downloader, travel-info, hosting, seo-tools, pdf-tools, image-tools, google-account, ms-playwright-mcp, windows-desktop-control, devin-auto-model-switcher
 
 .devin
   [UP TO DATE] 287 files unchanged

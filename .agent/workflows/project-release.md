@@ -5,6 +5,10 @@ auto_execution_mode: 3
 
 # Project Release Workflow
 
+**Goal**: Versioned release with release notes, git tag, and GitHub release.
+
+**Why**: Config-driven releases are repeatable across single-repo and multi-repo workspaces.
+
 Create a config-driven project release supporting single-repo and multi-repo workspaces. All release parameters are read from `[RELEASE_CONFIG]` in workspace NOTES.md. Zero hardcoded paths, repo names, or version formats.
 
 **Spec**: `_SPEC_RELEASE_PROJECT_WORKFLOW.md [RLSPROJ-SP01]`
@@ -19,8 +23,9 @@ Create a config-driven project release supporting single-repo and multi-repo wor
 6. Post-release version bump is mandatory, automatic, and the LAST step - never ask for confirmation
 7. Read SOPS file (name from config) for workspace-specific procedures and deviations
 8. No git tag is created before release notes are committed to the product repo
-9. No GitHub release is created without explicit user confirmation, unless `github_release_confirm: false` is set in `[RELEASE_CONFIG]` (confirmation then given once, by config)
+9. Never ask questions. Invoking `/project-release` is the confirmation to create GitHub releases; the only gate is `github_release_confirm: true` in `[RELEASE_CONFIG]`, which asks once before creating them
 10. All paths in config use workspace constants - no absolute paths
+11. Release notes MUST NOT include `Sessions` (or `Sessions Overview`) or `Document History` sections
 
 ## Prerequisites
 
@@ -46,7 +51,7 @@ Before any release steps, detect workspace context:
 After parsing `[RELEASE_CONFIG]`, validate before proceeding:
 
 - Required global keys MUST be present: `sops_file`, `sessions_folder`, `release_notes_dir`
-- Optional global key `github_release_confirm` in [`true`, `false`], default `true`. `false` = create GitHub releases for every repo with `github_release: true` without asking
+- Optional global key `github_release_confirm` in [`true`, `false`], default `false`. `false` = create GitHub releases for every repo with `github_release: true` without asking; `true` = ask yes/no first
 - Each `[RELEASE_REPO]` block MUST have all required keys: `path`, `role`, `tag_format`, `version_source`, `post_release_bump`
 - Enum values MUST be valid:
   - `tag_format` in [`date`, `semver`]
@@ -116,7 +121,7 @@ User invokes /project-release
 ├─> Create git tag in product repo
 ├─> Push tag and commits to remote
 ├─> Present summary to user
-│   └─> Ask: "Create GitHub release? (y/n)" (skip question if github_release_confirm: false → treat as confirmed)
+│   └─> Ask: "Create GitHub release? (y/n)" (ask only if github_release_confirm: true; default false → treat as confirmed)
 ├─> [If confirmed]
 │   ├─> Check if GitHub release already exists for tag
 │   └─> Create GitHub release with notes and assets (or skip if exists)
@@ -152,7 +157,7 @@ User invokes /project-release
 ├─> [DEV REPO]
 │   ├─> Run tests (if test_command configured)
 │   │   └─> If tests fail: halt
-│   ├─> Research last evaluation results (from session artifacts, llm-evaluation skill outputs)
+│   ├─> Research last evaluation results (from session artifacts, llm-tools evaluation outputs)
 │   ├─> Generate dev release notes referencing product release
 │   ├─> Commit dev release notes
 │   │   └─> Commit message: `docs: add release notes for [TAG]`
@@ -164,7 +169,7 @@ User invokes /project-release
 │   ├─> Phase 2: Push all tags to remote (product first, then dev)
 │   │   └─> Use git push --atomic for tag + commit per repo
 │   └─> Present summary to user
-│       └─> Ask: "Create GitHub releases? (y/n)" (skip question if github_release_confirm: false → treat as confirmed)
+│       └─> Ask: "Create GitHub releases? (y/n)" (ask only if github_release_confirm: true; default false → treat as confirmed)
 │
 ├─> [If confirmed]
 │   ├─> Check for existing GitHub releases (skip if exists)
@@ -180,50 +185,33 @@ User invokes /project-release
 
 ## Release Notes Template
 
-The workflow uses this standard template (defined by the workflow, not per-workspace):
+The workflow uses this standard template (defined by the workflow, not per-workspace). Do NOT include `Sessions` (or `Sessions Overview`) or `Document History` sections in release notes:
 
 ```markdown
 # Release Notes: [TAG]
 
 ## Summary
 
-This release covers [N] sessions from [date range], focusing on [themes].
+This release covers work from [date range], focusing on [themes].
 
-## Sessions Overview
+## Changes Since [PREVIOUS_TAG]
 
-### [N]. [Session_Name]
-
-**Goal**: [from session NOTES.md]
-
-**Outcome**: [summary of what was achieved]
-
-**Artifacts:**
-- `[filename]` - [description]
-
-**Key Findings:** (if any)
-- [finding 1]
-- [finding 2]
-
----
-
-[Repeat for each session]
-
-## New Skills Deployed
+### New Skills Deployed
 
 [List any new skills added to agent folder]
 
-## New Workflows
+### New Workflows
 
 [List any new workflows added to agent folder]
 
-## Workspace Files
+### Workspace Files
 
 [List changes to workspace-level files: FAILS.md, NOTES.md, etc.]
 
 ## Statistics
 
-- **Total Sessions**: [N]
-- **Total Documents Created**: [N]
+- **Commits since [PREVIOUS_TAG]**: [N]
+- **Files changed**: [N]
 - [Other relevant stats]
 ```
 

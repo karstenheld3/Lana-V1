@@ -99,10 +99,32 @@ begin {
         New-Item -ItemType Directory -Path $ToolsFolder -Force | Out-Null
     }
 
+    # Platform: Windows is the default; macOS runs the same script with different binary names
+    $onWindows = if ($null -eq $IsWindows) { $true } else { $IsWindows }
+    $exeSuffix = if ($onWindows) { ".exe" } else { "" }
+    $ytdlpName = "yt-dlp" + $exeSuffix
+    $ytdlpAsset = if ($onWindows) { "yt-dlp.exe" } else { "yt-dlp_macos" }
+    $chromeProcessName = if ($onWindows) { "chrome" } else { "Google Chrome" }
+    $chromeUserData = if ($onWindows) { Join-Path $env:LOCALAPPDATA "Google\Chrome\User Data" } else { Join-Path $HOME "Library/Application Support/Google/Chrome" }
+
     # Tool paths
-    $ytdlpPath = Join-Path $ToolsFolder "yt-dlp.exe"
-    $ffmpegPath = Join-Path $ToolsFolder "ffmpeg.exe"
-    $ffprobePath = Join-Path $ToolsFolder "ffprobe.exe"
+    $ytdlpPath = Join-Path $ToolsFolder $ytdlpName
+    $ffmpegPath = Join-Path $ToolsFolder ("ffmpeg" + $exeSuffix)
+    $ffprobePath = Join-Path $ToolsFolder ("ffprobe" + $exeSuffix)
+
+    # Prefer an existing binary on PATH when the tools folder holds none (macOS uses Homebrew)
+    if (-not (Test-Path $ytdlpPath)) {
+        $onPath = Get-Command $ytdlpName -ErrorAction SilentlyContinue
+        if ($onPath) { $ytdlpPath = $onPath.Source }
+    }
+    if (-not (Test-Path $ffmpegPath)) {
+        $onPath = Get-Command ("ffmpeg" + $exeSuffix) -ErrorAction SilentlyContinue
+        if ($onPath) { $ffmpegPath = $onPath.Source }
+    }
+    if (-not (Test-Path $ffprobePath)) {
+        $onPath = Get-Command ("ffprobe" + $exeSuffix) -ErrorAction SilentlyContinue
+        if ($onPath) { $ffprobePath = $onPath.Source }
+    }
 
     function Test-ChromeProfile {
         param($profileName, $testUrl)
@@ -117,7 +139,7 @@ begin {
         # Check if yt-dlp needs updating
         $needsUpdate = $false
         if (-not (Test-Path $ytdlpPath)) {
-            Write-Host "yt-dlp.exe not found. Downloading..." -ForegroundColor Yellow
+            Write-Host "$ytdlpName not found. Downloading..." -ForegroundColor Yellow
             $needsUpdate = $true
         } else {
             try {
@@ -137,17 +159,22 @@ begin {
         }
         
         if ($needsUpdate) {
-            Write-Host "Downloading yt-dlp..." -ForegroundColor Yellow
+            Write-Host "Downloading $ytdlpAsset..." -ForegroundColor Yellow
             try {
-                Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile $ytdlpPath -TimeoutSec 300
+                Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/$ytdlpAsset" -OutFile $ytdlpPath -TimeoutSec 300
+                if (-not $onWindows) { & chmod +x $ytdlpPath }
             } catch {
                 Write-Host "Failed to download yt-dlp -> $_" -ForegroundColor Red
                 return $false
             }
         }
         
-        # Download ffmpeg if not present
+        # Download ffmpeg if not present (Windows only; macOS uses Homebrew)
         if (-not (Test-Path $ffmpegPath) -or -not (Test-Path $ffprobePath)) {
+            if (-not $onWindows) {
+                Write-Host "ffmpeg not found. Install it with 'brew install ffmpeg' or pass -ToolsFolder." -ForegroundColor Red
+                return $false
+            }
             Write-Host "Downloading ffmpeg to tools folder..." -ForegroundColor Yellow
             try {
                 Invoke-WebRequest -Uri "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" -OutFile $ffmpegZipPath -TimeoutSec 300
@@ -195,10 +222,10 @@ end {
     $workingProfile = $ChromeProfile
     $cookiesEnabled = $UseCookies
 
-    # Warn if Chrome is running (cookie extraction may fail)
+    # Warn if Chrome is running (cookie extraction may fail on Windows)
     if ($UseCookies) {
-        $chromeRunning = Get-Process chrome -ErrorAction SilentlyContinue
-        if ($chromeRunning) {
+        $chromeRunning = Get-Process $chromeProcessName -ErrorAction SilentlyContinue
+        if ($chromeRunning -and $onWindows) {
             Write-Host "WARNING: Chrome is running. Cookie extraction may fail. Close Chrome for best results." -ForegroundColor Yellow
         }
     }
@@ -207,7 +234,7 @@ end {
         if (Test-Path $ytdlpPath) {
             $testUrl = $allUrls[0]
             Write-Host "Testing Chrome profiles using URL '$testUrl'..."
-            $profiles = Get-ChildItem "$env:LOCALAPPDATA\Google\Chrome\User Data" -Directory -ErrorAction SilentlyContinue | 
+            $profiles = Get-ChildItem $chromeUserData -Directory -ErrorAction SilentlyContinue | 
                 Where-Object { $_.Name -match "^Profile \d+$" -or $_.Name -eq "Default" }
             
             foreach ($chromeProf in $profiles) {
@@ -224,7 +251,7 @@ end {
                 $cookiesEnabled = $false
             }
         } else {
-            Write-Host "yt-dlp.exe not found. Skipping Chrome profile testing..." -ForegroundColor Yellow
+            Write-Host "$ytdlpName not found. Skipping Chrome profile testing..." -ForegroundColor Yellow
         }
     }
 
@@ -290,8 +317,8 @@ end {
         
         $output = & $ytdlpPath @dlArgs 2>&1
         
-        # Check for DPAPI error and retry without cookies
-        if ($output -match "Failed to decrypt with DPAPI" -and $cookiesEnabled) {
+        # Check for a cookie decryption failure and retry without cookies
+        if ($output -match "Failed to decrypt with DPAPI|cannot decrypt v10 cookies|no key found" -and $cookiesEnabled) {
             Write-Host "Chrome cookie decryption failed. Retrying without cookies..." -ForegroundColor Yellow
             $dlArgs = $dlArgs | Where-Object { $_ -notmatch "cookies-from-browser" -and $_ -ne "chrome:$workingProfile" }
             & $ytdlpPath @dlArgs

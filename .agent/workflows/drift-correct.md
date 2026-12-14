@@ -32,12 +32,6 @@ Usage:
 6. Spend full budget on thorough correction. Each fix must be verified before moving on.
 7. Update tracking files (PROGRESS.md, NOTES.md) after significant corrections.
 
-## Mandatory Re-read
-
-**SESSION-MODE**: NOTES.md, PROBLEMS.md, PROGRESS.md, FAILS.md
-
-**PROJECT-MODE**: !NOTES.md or NOTES.md, FAILS.md
-
 ## Prerequisites
 
 - `__DRIFT_[TOPIC].md` exists with Status: IN_PROGRESS or BLOCKED → proceed (resume correction)
@@ -58,7 +52,7 @@ Step 3: FINALIZE - Update status, report
 
 1. Locate `__DRIFT_[TOPIC].md`:
    - User specifies TOPIC → use that
-   - Search working directory for `__DRIFT_*.md` files
+   - Search `_agentwork/` of the working directory for `__DRIFT_*.md` files
    - If multiple found → list them, use most recent
 2. Read file, extract all FAIL items as TODO list
 3. Verify file integrity: Status should be IN_PROGRESS or BLOCKED

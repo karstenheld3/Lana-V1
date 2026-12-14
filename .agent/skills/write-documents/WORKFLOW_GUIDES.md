@@ -1,6 +1,6 @@
 # Workflow Writing Guide
 
-Strategic guide for creating well-structured IPPS workflows. Read BEFORE writing a workflow. See `specs/_SPEC_IPPS_WORKFLOWS.md [IPPSWFLW-SP01]` for the full specification.
+Strategic guide for creating well-structured IPPS workflows. Read BEFORE writing a workflow.
 
 ## 1. Determine Workflow Purpose
 
@@ -10,40 +10,39 @@ Before writing, answer:
 2. What document types or modes does it branch on?
 3. Which GRUC file type does it consume? (RULES+TEMPLATE, GUIDES, CHECKS PD, or CHECKS QI)
 4. What adjacent workflows already exist? (check for overlap)
+5. What is the main path (default mode), what is its reasoning score and tool-call count, and what treatment does the threshold call for? (WF-EX-02)
 
 If the workflow overlaps with an existing one, merge or split - do not create partial duplicates.
 
-## 2. Design Context Branching
+## 2. Design Mode Branching and Context Branching
 
-Identify the contexts the workflow must handle. Common branching dimensions:
-
-- **By document type**: INFO, SPEC, IMPL, Code, TEST, Workflow/Skill
-- **By mode**: SESSION-MODE, PROJECT-MODE
-- **By artifact state**: SPEC exists, IMPL exists, neither exists
+Mode Branching separates independent procedures; Context Branching separates object types inside one procedure.
 
 Decision steps:
 
-1. List all contexts the workflow will encounter
-2. For each context, identify what differs (steps, inputs, outputs)
-3. If two contexts share 80%+ of steps, merge them with a conditional
-4. Always add "No Context Match" as fallback - define a default action, never a question
-5. Target 3-5 branches per workflow
+1. List independent procedures → Modes with one default (WF-ST-01)
+2. List object types inside one procedure → CONTEXT-SPECIFIC entries with Detect, Read, Check; last entry is `Other` (WF-BR-02)
+3. If two contexts share 80%+ of rules, merge them with a conditional
 
 ## 3. Write Required Sections
 
-Write sections in this order:
+Write sections in this order (IPPSWFLW-SP01 Section 4.1):
 
 1. **Frontmatter**: `description` field, optional `auto_execution_mode`
 2. **Goal and Why**: One line each, after title
-3. **Required Skills**: List skills the workflow uses (`@skills:name` format)
-4. **MUST-NOT-FORGET**: 3-10 items, ordered by impact, simple list
-5. **Mandatory Re-read**: Branch by mode, list tracking documents
-6. **GLOBAL-RULES**: Universal rules for all contexts, numbered
-7. **CONTEXT-SPECIFIC**: H1 section, H2 per context, "No Context Match" fallback
-8. **Phases**: Numbered from 1, no gaps, numeric sub-numbering only
-9. **Quality Gate**: Checkbox format with Pass/Fail actions
-10. **Verification**: Reference `/verify` with specific checks
-11. **Scope**: One line, what workflow does NOT do
+3. **Scope**: One line, what workflow does NOT do
+4. **Trigger**: Invocation patterns
+5. **Required Skills**: List skills the workflow uses (`@skills:name` format)
+6. **MUST-NOT-FORGET**: 3-10 items, ordered by impact, simple list
+7. **Mandatory Re-read**: Only files whose content a main-path step uses (WF-ST-10)
+8. **Parameters**: Every placeholder with source and default, precedence stated once (WF-ST-08)
+9. **Modes or Steps**: Modes for independent procedures, `## Steps` for a single procedure (WF-ST-01)
+10. **GLOBAL-RULES**: Universal rules for all contexts, numbered
+11. **Mode sections**: One numbered sequence per mode from start to Report
+12. **CONTEXT-SPECIFIC**: H1 section, H2 per object type with Detect/Read/Check, `Other` default (WF-BR-02)
+13. **On Guard Failure**: One line per guard with action from the closed set (WF-EX-04)
+14. **Quality Gate**: Checkbox format with Pass/Fail actions; only for judgement output (WF-ST-04)
+15. **Report**: Deliverables, guard summary, next step (WF-EX-05)
 
 Reference: `WORKFLOW_RULES.md` (WF-* IDs) for all rules with BAD/GOOD examples.
 
@@ -63,7 +62,7 @@ Rules for GRUC consumption:
 3. CHECKS files must not be referenced in steps the working agent executes
 4. Discover GRUC files by scanning the skill folder in Required Skills
 
-Reference: `GRUC-IG-01`, `IPPSSKLS-IG-01`, `IPPSWFLW-FR-15`, `IPPSWFLW-FR-16`
+Reference: `GRUC-IG-01`, `IPPSSKLS-IG-01`, `IPPSWFLW-FR-23`, `IPPSWFLW-FR-24`, `IPPSWFLW-FR-25`, `IPPSWFLW-FR-26`
 
 ## 5. Write Phases and Steps
 
@@ -108,7 +107,7 @@ Pass: Proceed to Phase N+1 | Fail: Continue Phase N
 
 ### 6.2 Final Quality Gate
 
-Before workflow completion:
+Before workflow completion, only for judgement output (WF-ST-04):
 
 ```
 ## Quality Gate
@@ -123,9 +122,9 @@ Before workflow completion:
 
 ### 7.1 Confirmation Gates
 
-Only pause for:
-- **Destructive**: renaming files, deleting content, overwriting user data, sending emails
-- **Ambiguous**: multiple candidates, no way to determine correct one
+Only request confirmation before deleting or overwriting content that is lost for good - neither committed in git nor named rebuildable or scaffolding (`.tmp_` prefix, `__` prefix, `_agentwork/` folder) - and before sending external messages (emails, posts) (FR-22).
+
+For ambiguous cases, take the default with its one exception condition and state the interpretation once before Step 1.
 
 Do NOT pause for:
 - Creating new files
@@ -142,10 +141,12 @@ Define threshold and actions:
 ## Stuck Detection
 
 If 3 consecutive attempts fail:
-1. Document in PROBLEMS.md
-2. Ask user for guidance
-3. Either get guidance or defer and continue
+1. Add a PROBLEMS.md entry with the failing step and last error
+2. Default: stop and report
+3. Exception: independent items remain → defer this item and continue with the next
 ```
+
+Failure actions for guards: retry once, fallback to [MODE], stop and report; second failure of a retry → stop and report; same guard failing in 3 runs → stop and report plus a PROBLEMS.md entry (WF-EX-04).
 
 ### 7.3 Output Format
 
@@ -177,12 +178,12 @@ Before publishing:
 - [ ] Frontmatter has `description` field
 - [ ] Goal and Why present after title
 - [ ] MUST-NOT-FORGET section (3-10 items, simple list)
-- [ ] Mandatory Re-read section (branched by mode)
-- [ ] GLOBAL-RULES section (numbered, actionable)
-- [ ] CONTEXT-SPECIFIC with "No Context Match" fallback
-- [ ] Phases numbered from 1 with no gaps
-- [ ] Quality Gate with checkbox format
-- [ ] Verification section referencing `/verify`
+- [ ] Parameters with sources and defaults (WF-ST-08)
+- [ ] Modes or Steps (WF-ST-01)
+- [ ] `Judgement:` labels for model work (WF-ST-09)
+- [ ] On Guard Failure for script-backed workflows (WF-EX-04)
+- [ ] Quality Gate only for judgement output (WF-ST-04)
+- [ ] Score and tool-call count recorded in the review output (WF-EX-02)
 - [ ] Scope boundary (one line, what workflow does NOT do)
 - [ ] Workflow consumes exactly one GRUC file type (exception: `/verify` reads RULES + TEMPLATE per `GRUC-IG-01`)
 - [ ] No content replication from GRUC files

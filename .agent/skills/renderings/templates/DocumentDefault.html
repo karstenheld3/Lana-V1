@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<!-- Template options. tableFont: condensed (dense tables use the condensed font stack). landscapeTables: N (tables with N+ columns print on their own landscape page; 0 = off). hrPageBreak: true (--- / *** / ___ start a new page in print; screen keeps the divider). -->
+<meta name="render-options" content="tableFont=default; landscapeTables=0; hrPageBreak=false">
+<style>
+{{FILE:shared/tokens.css}}
+
+@font-face { font-family: "Open Sans Condensed"; font-weight: 300 500; font-style: normal; src: url({{DATAURI:fonts/OpenSans-CondensedRegular.woff2}}) format("woff2"); }
+@font-face { font-family: "Open Sans Condensed"; font-weight: 600 800; font-style: normal; src: url({{DATAURI:fonts/OpenSans-CondensedBold.woff2}}) format("woff2"); }
+
+/* Template: document - single reading column */
+/* Print image limit = page content height 255mm minus 15mm reserve for paragraph margin and a caption line */
+:root { --print-image-max-height: 240mm; }
+@page { size: A4 portrait; margin: 20mm 18mm 22mm 18mm;
+  @bottom-center { content: "Page " counter(page) " of " counter(pages); font-family: Inter, "Segoe UI", "Noto Sans", Arial, sans-serif; font-size: 8pt; color: #536078; } }
+@page :first { @top-center { content: none; } }
+@page wide { size: A4 landscape; margin: 16mm 18mm 18mm 18mm; }
+table.landscape { page: wide; }
+main { padding: var(--s-6) 0; }
+@media screen {
+  body { padding: var(--s-8) var(--s-4); }
+  main { max-width: 860px; margin: 0 auto; background: var(--c-surface); border: 1px solid var(--c-border-light); border-radius: var(--r-md); box-shadow: var(--shadow-card); padding: var(--s-10) var(--s-12); }
+}
+@media print {
+  main { max-width: none; padding: 0; }
+}
+</style>
+<script>{{FILE:shared/markdown-it.min.js}}</script>
+<script type="text/markdown" id="source">{{MARKDOWN}}</script>
+</head>
+<body data-rendered="false">
+<main id="content"></main>
+<script>
+{{FILE:shared/render-common.js}}
+
+var FOOTER_LABELS = {
+  en: { page: "Page", of: "of" },
+  de: { page: "Seite", of: "von" },
+  fr: { page: "Page", of: "sur" },
+  es: { page: "Página", of: "de" },
+  pt: { page: "Página", of: "de" },
+  it: { page: "Pagina", of: "di" },
+  nl: { page: "Pagina", of: "van" }
+};
+
+embeddedFontsReady().then(function () {
+  var options = readRenderOptions();
+  var source = readSource();
+  var parts = splitFrontMatter(source);
+  var md = createMarkdown();
+  var content = document.getElementById("content");
+  measureCodeLineHeight();
+  content.innerHTML = md.render(parts.body);
+  var title = document.title || parts.frontMatter.title || firstHeadingText(content) || "Document";
+  postProcess(content, options).then(function () {
+    document.title = title;
+    addPageHeader(title, { skipFirstPage: true });
+    var footerLabel = FOOTER_LABELS[document.documentElement.lang] || FOOTER_LABELS.en;
+    var footerOverride = document.createElement("style");
+    footerOverride.textContent = "@page { @bottom-center { content: \"" + footerLabel.page + " \" counter(page) \" " + footerLabel.of + " \" counter(pages); } }";
+    document.head.appendChild(footerOverride);
+    finishRendering();
+  });
+});
+</script>
+</body>
+</html>

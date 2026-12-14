@@ -18,8 +18,9 @@ Create purpose-built document templates that produce consistent, comparable inst
 
 ## MUST-NOT-FORGET
 
+- Final message starts with `Deliverables`: clickable workspace-relative paths (backticked, forward slashes) of main output files + short purpose (`agent-behavior.md` Deliverables first)
 - **NEVER modify tracking documents** (PROGRESS.md, PROBLEMS.md, NOTES.md, FAILS.md). Write-* workflows create NEW files only. Tracking docs are session state, not agent operation artifacts.
-- Pre-Write Privacy Gate (`agent-behavior.md`): General-purpose documents → all content generic. ILLUSTRATIVE content in any file → examples generic. Assess context BEFORE writing.
+- Pre-Write Privacy Gate (`file-and-data-conventions.md`): General-purpose documents → all content generic. ILLUSTRATIVE content in any file → examples generic. Assess context BEFORE writing.
 - Template IS the document skeleton, not a description of one (TMPL-ST-01)
 - All annotations use XML comments only - no italic, bracket, or prose annotations (TMPL-AN-01)
 - Primary and secondary goals must be answerable from every template instance
@@ -45,12 +46,6 @@ This workflow has two branches. Determine the branch from the user's request:
   - Additional reads: `PROMPTS_GUIDES.md`, `PROMPTS_RULES.md`, `PROMPTS_TEMPLATE.md`
 
 Prompts Template files are hybrid artifacts: their structure follows TMPL-* rules (XML comments, placeholders, full example), while their content (fenced prompts) follows PRMT-* rules (fence depth, separators, objective/constraints/verify pattern). Both rule sets are verified in Phase 6.
-
-## Mandatory Re-read
-
-**SESSION-MODE**: NOTES.md, PROBLEMS.md, PROGRESS.md, FAILS.md
-
-**PROJECT-MODE**: !NOTES.md or NOTES.md, FAILS.md
 
 # EXECUTION
 

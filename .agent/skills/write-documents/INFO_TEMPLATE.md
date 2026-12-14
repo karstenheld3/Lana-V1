@@ -14,7 +14,7 @@
 - Check ID-REGISTRY.md before creating new TOPICs (7-14 uppercase chars required)
 - Inside T##/S## folders: use nested Doc ID format `[TOPIC]-[SUBTOPIC]-IN[NN]`
 - Document History at end, reverse chronological
-- Date formats per `core-conventions.md` "Date and Time Format" section
+- Date formats per `file-and-data-conventions.md` "Date and Time Format" section
 
 ## Summary
 

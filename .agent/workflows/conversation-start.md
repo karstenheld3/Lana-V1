@@ -31,12 +31,6 @@ Scope: Creates conversation files only. To update existing conversations, use `/
 - All URLs as clickable Markdown links - CV-LN-01
 - All attachments, transcriptions, translations in Links section - CV-LN-03
 
-## Mandatory Re-read
-
-**SESSION-MODE**: NOTES.md, PROBLEMS.md, PROGRESS.md in session folder
-
-**PROJECT-MODE**: NOTES.md, PROBLEMS.md in project folder
-
 ## Trigger
 
 - `/conversation-start` - User wants to track a new or ongoing conversation
@@ -186,7 +180,7 @@ Scan the entire current chat for:
    - Note which platform/URL
 
 4. **Attachments mentioned**
-   - Create `Attachments_gitignore/YYYY-MM-DD_HH-MM_[Topic]/` structure entries
+   - Create `_attachments_gitignore/YYYY-MM-DD_HH-MM_[Topic]/` structure entries
    - Link in Log and History
 
 5. **Decisions and actions**

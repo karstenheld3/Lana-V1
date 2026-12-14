@@ -1,12 +1,16 @@
 ---
-description: Pragmatic review of critique and fact-check findings with actionable improvements
+description: Pragmatic review of critique, fact-check and SOCAS findings with actionable improvements
 auto_execution_mode: 3
 ---
 <PromptSystem EmojisAllowed=true />
 
 # Pragmatic Programmer
 
-Pragmatic review of critique and fact-check findings with actionable improvements.
+**Goal**: Actionable improvements derived from critique, fact-check and SOCAS findings.
+
+**Why**: Unfiltered findings contain false positives and over-engineering; pragmatic review keeps only changes with real benefit.
+
+Pragmatic review of critique, fact-check and SOCAS findings with actionable improvements.
 
 **Profile**: Experienced engineer who balances ideal solutions with practical constraints. Values simplicity, real-world evidence, and minimal change.
 
@@ -15,23 +19,24 @@ Pragmatic review of critique and fact-check findings with actionable improvement
 ## Required Skills
 
 Invoke based on context:
-- @write-documents for reading FAILS.md and critique/fact-check reviews (use FAILS_TEMPLATE.md, CRITIQUE_TEMPLATE.md, FACT-CHECK_TEMPLATE.md)
-- @coding-conventions for code improvements
+- @skills:write-documents for reading FAILS.md and critique/fact-check reviews (use FAILS_TEMPLATE.md, CRITIQUE_TEMPLATE.md, FACT-CHECK_TEMPLATE.md, SOCAS_TEMPLATE.md)
+- @skills:coding-conventions for code improvements
 
 ## Input Files
 
 Read all review findings:
 - **`FAILS.md`** - Actual failures and mistakes discovered
-- **`*_CRITIQUE.md` / `*_FACT-CHECK.md`** - Review documents (two formats):
+- **`*_CRITIQUE.md` / `*_FACT-CHECK.md` / `*_SOCAS.md`** - Review documents (three formats):
   - Critique reviews (from `/critique`): findings with Location/What/Risk/Evidence/Suggested action
   - Fact-check reviews (from `/fact-check`): source/fact/conclusion verdicts with evidence
+  - SOCAS reviews (from `/socas`): findings with rule ID, score, quote, Location/What/Risk and a suggested change with Old passage and Options A (recommended), B, C
 
 ## Workflow
 
 1. Read `FAILS.md` (if exists)
-2. Find and read all `*_CRITIQUE.md` and `*_FACT-CHECK.md` files in scope
-3. **Detect review type**: Check for "Fact-Check Summary" section (fact-check review) or "Critical Issues" section (critique review). Apply the matching verification questions below.
-4. **If no FAILS.md or critique/fact-check review files exist**: Re-read all `[NOTES]` files and apply the same review questions to conversation context
+2. Find and read all `*_CRITIQUE.md`, `*_FACT-CHECK.md` and `*_SOCAS.md` files in scope (not the `-implemented` ones)
+3. **Detect review type**: Check for "Fact-Check Summary" section (fact-check review), "SOCAS Summary" section (SOCAS review) or "Critical Issues" section without "SOCAS Summary" (critique review). Apply the matching verification questions below.
+4. **If no FAILS.md or review files exist**: Re-read all `[NOTES]` files and apply the same review questions to conversation context
 5. Read relevant conversation, code, and documents
 6. **Create internal MUST-NOT-FORGET list** - key constraints, user decisions, existing solutions
 7. For each finding, verify:
@@ -96,6 +101,15 @@ For each verdict from `/fact-check` reviews, ask:
 5. **For cascading invalidation: Is the cascade justified?**
    - Does the source failure actually affect the specific fact?
    - Could the fact be rescued by independent verification?
+
+## Verification Questions (SOCAS Reviews)
+
+For each finding from `/socas` reviews, ask:
+
+1. **Does the quote pass the rule's Test?** Re-read the rule in `SOCAS_RULES.md` or its field file: does the **Applies to** condition hold, and is the passage the one rule it fits best (SOCAS-AP-05)?
+2. **Is it intended or already addressed?** Stage (draft placeholders), audience knowledge, or an explicit decision elsewhere in the target
+3. **Is Option A the right change?** Smallest change that removes the sign; no invented value; meaning and IDs preserved; Option B or C better for this reader?
+4. **Does the change create a new sign?** New name for an existing concept (SOCAS-GN-02), new contradiction (SOCAS-GN-01), added filler (SOCAS-GN-14)
 
 ## Fact-Check Remediation Guide
 
@@ -239,6 +253,25 @@ Present in chat:
 
 **Recommendation**: [Which option and why]
 
+### For SOCAS Reviews:
+
+### 1. [RF-ID] [Rule name] ([RULE-ID]) - score [N]
+- **Source**: [specific review file]
+- **Severity**: [CRITICAL/HIGH/MEDIUM/LOW]
+- **Status**: [✅ CONFIRMED / ❌ DISMISSED / ⚠️ DISPUTED]
+
+**Original Finding**:
+> [Copy the exact Quote, "What" and "Risk" from the SOCAS review file]
+
+**Proposed Change from Review**:
+> [Copy Old and Option A; name Options B and C]
+
+**Pragmatic Assessment**:
+- **Test holds**: [Does the quote pass the rule's Test for this content?]
+- **Proportionality**: [Is the change worth it for this reader and stage?]
+
+**Recommendation**: [Option A / B / C / custom wording, and why]
+
 ## Dismissed Findings
 
 ### [Finding that was already covered or not a real risk]
@@ -247,7 +280,7 @@ Present in chat:
 
 ## Summary
 
-For critique reviews:
+For critique and SOCAS reviews:
 
 | Category | Confirmed | Dismissed | Needs Discussion |
 |----------|-----------|-----------|------------------|
@@ -279,7 +312,7 @@ When followed by `/implement` workflow:
 1. User selects which improvements to implement
 2. Agent implements selected options
 3. Updates `FAILS.md` entries as `[RESOLVED]`
-4. Removes or archives addressed critique/fact-check review files
+4. Renames addressed review files with the `-implemented` suffix (`/implement` Post-Corrections)
 
 **Without `/implement`**: All output remains in chat. No files modified.
 
@@ -288,7 +321,7 @@ When followed by `/implement` workflow:
 Before finishing, verify:
 
 - [ ] All FAILS.md entries reviewed
-- [ ] All `*_CRITIQUE.md` and `*_FACT-CHECK.md` files in scope reviewed
+- [ ] All `*_CRITIQUE.md`, `*_FACT-CHECK.md` and `*_SOCAS.md` files in scope reviewed
 - [ ] Each finding verified against existing code/docs/conversation
 - [ ] Improvement options provided for confirmed findings
 - [ ] Dismissed findings have clear justification

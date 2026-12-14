@@ -1,7 +1,19 @@
 {
-  "last_sync": "2026-09-25T14:38:09Z",
+  "last_sync": "2026-12-14T12:18:17Z",
   "deprecated": [
-    "skills/workspace-management/LOCAL_ENVIRONMENTS_REVIEW.md"
+    "skills/workspace-management/LOCAL_ENVIRONMENTS_REVIEW.md",
+    "skills/deep-research",
+    "skills/llm-computer-use/*",
+    "skills/llm-evaluation/*",
+    "skills/llm-transcription/*",
+    "workflows/propose-minto.md",
+    "workflows/write-minto.md",
+    "skills/write-documents/MINTO-DRAFT_TEMPLATE.md",
+    "skills/write-documents/MINTO_GUIDES.md",
+    "skills/write-documents/MINTO_RULES.md",
+    "skills/write-documents/MINTO_TEMPLATE.md",
+    "skills/renderings/templates/columns.html",
+    "skills/renderings/templates/document.html"
   ],
   "targets": [
     {

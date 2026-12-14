@@ -18,120 +18,123 @@ auto_execution_mode: 1
 
 **Why**: [Problem this workflow solves - why it exists]
 
+## Scope
+
+[What this workflow does NOT do]
+
+## Trigger
+
+- `/[name]` - [default invocation]
+- `/[name] [arg]` - [invocation with argument]
+
 ## Required Skills
 
-- @skill-name for [what it provides]
+- @skills:[name] for [what it provides]
 
 ## MUST-NOT-FORGET
 
 - [Critical item 1]
 - [Critical item 2]
-- Run `/verify` after workflow complete
 
 ## Mandatory Re-read
 
-**SESSION-MODE**:
-- NOTES.md, PROBLEMS.md, PROGRESS.md, FAILS.md
+- `[FILE]` - [purpose and step number]
 
-**PROJECT-MODE**:
-- README.md, !NOTES.md or NOTES.md, FAILS.md
+## Parameters
 
-## Prerequisites
+- `[PARAM]` - [source], else [default]
 
-- [Document X exists] → proceed
-- [Document X missing] → run `/other-workflow` first
+## Modes
+
+- [condition] → [Mode X] (default)
+- [condition] → [Mode Y]
 
 ## GLOBAL-RULES
 
-Apply to ALL contexts before any context-specific steps.
+Apply to ALL modes before any mode-specific steps.
 
 1. [Universal rule]
-2. [Universal rule]
+
+## Mode X: [Name]
+
+1. [Step]
+2. runner -Script [skill script] -Expected [s] -LogFolder [W]/_agentwork [script args]
+3. Read `GUARD` lines; any FAIL → On Guard Failure
+4. Judgement: [input] → [output] per `[RULE_FILE]` `[RULE_ID]`
+5. Report
 
 # CONTEXT-SPECIFIC
 
-## Context A: [Condition]
+## [Object Type A]
 
-1. [Step]
-2. [Step]
+- Detect: [fact]
+- Read: [file]
+- Check: [rule ID]
 
-## Context B: [Condition]
+## Other
 
-1. [Step]
-2. [Step]
+- Detect: no earlier entry matched
+- Read: [default file]
+- Check: [default rule ID]
 
-## No Context Match
+## On Guard Failure
 
-1. [Fallback or ask user]
+- `[guard_name]` FAIL → [retry once | fallback to [MODE] | stop and report]
+- `exit=2` → run `--help`, correct arguments, retry once; second exit 2 → stop and report
 
-# EXECUTION
+## Quality Gate
 
-## Steps
+For judgement output only (WF-ST-04):
 
-1. [Step]
-2. [Step]
-3. [Step]
+- [ ] [Check 1]
+- [ ] [Check 2]
+- [ ] Run `/verify`
 
-## Gate Check: [PHASE]→[NEXT_PHASE]
+## Report
 
-- [ ] [Condition 1]
-- [ ] [Condition 2]
-
-Pass: [next action] | Fail: Continue current phase
-
-## Stuck Detection
-
-If 3 consecutive attempts fail:
-1. Document in PROBLEMS.md
-2. Ask user for guidance
-
-# FINALIZATION
-
-## Verification
-
-Run `/verify` to check:
-1. [Check 1]
-2. [Check 2]
-
-## Output
-
-- [Where results go]
-- [What to update]
+- Deliverables: [path]
+- Guards: [N] PASS, [N] FAIL
+- Next step: [action]
 ```
 
 ## Optional Sections
 
 Include based on workflow complexity:
 
+- **Scope** - Always
+- **Trigger** - Always
 - **Required Skills** - Workflow uses skills
 - **MUST-NOT-FORGET** - Always (even 2-3 items)
 - **Mandatory Re-read** - Modifies docs/code, makes decisions
-- **Prerequisites** - Has entry conditions
-- **GLOBAL-RULES** - Has universal rules across contexts
-- **CONTEXT-SPECIFIC** - Behavior varies by context
-- **Gate Check** - Multi-phase workflow
-- **Stuck Detection** - Has retry loops
-- **Verification** - Always
-- **Output** - Has specific output locations
+- **Parameters** - Any placeholder
+- **Modes** - More than one procedure
+- **GLOBAL-RULES** - Has universal rules across modes
+- **Mode sections** - One per mode
+- **CONTEXT-SPECIFIC** - Behavior varies by object type
+- **On Guard Failure** - Script-backed workflow
+- **Quality Gate** - Judgement output only
+- **Report** - Always
 
 ## Complexity Tiers
 
 **Tier 1: Simple** (30-50 lines)
-- Header (desc, goal, why), MNF, Steps, Verification
+- Header (desc, goal, why), Scope, Trigger, MNF, Steps, Report
 
 **Tier 2: Standard** (50-100 lines)
-- Header, MNF, Prerequisites, GLOBAL-RULES, Steps, Verification
+- Header, Scope, Trigger, MNF, Parameters, GLOBAL-RULES, Mode, Report
 
 **Tier 3: Complex** (100-300 lines)
-- All sections as needed
+- All sections as needed, including script-backed Mode sections and On Guard Failure
 
 ## Anti-Patterns
 
 - Duplicate content from skills (reference instead)
 - AGEN verbs in descriptions
 - Hardcoded paths (use placeholders like `[WORKSPACE_FOLDER]`)
-- Skip MNF or Verification sections
+- Skip MNF, Scope or Report sections
 - Omit Goal/Why in header
+- "No Context Match" fallback or question to the user
+- Multiple runner calls per phase
 
 ## Examples
 

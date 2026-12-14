@@ -29,7 +29,7 @@ A QA engineer should understand what failed and why without analyzing additional
 
 ## Related Documents
 
-- `LOGGING-RULES.md` - General rules (LOG-GN-01 to LOG-GN-11)
+- `LOGGING-RULES.md` - General rules (LOG-GN-01 to LOG-GN-12)
 - `LOGGING-RULES-USER-FACING.md` - User-facing rules (LOG-UF-01 to LOG-UF-06)
 - `LOGGING-RULES-APP-LEVEL.md` - App-level rules (LOG-AP-01 to LOG-AP-05)
 
@@ -81,7 +81,7 @@ Test 3
 
 *GOOD*:
 ```
-===================================== START: USER AUTHENTICATION TESTS =====================================
+================================= START: USER AUTHENTICATION TESTS =================================
 Verifying login, logout, and session management.
 
 [ 1 / 3 ] TC-01: Login with valid credentials...
@@ -91,13 +91,13 @@ Verifying login, logout, and session management.
 [ 3 / 3 ] TC-03: Session timeout after inactivity...
   OK.
 
-======================================= END: USER AUTHENTICATION TESTS ======================================
+================================== END: USER AUTHENTICATION TESTS ==================================
 3 tests passed, 0 failed.
 ```
 
 **With phases:**
 ```
-======================================== START: SHAREPOINT SELFTEST ========================================
+==================================== START: SHAREPOINT SELFTEST ====================================
 
 ===== Phase 1: Configuration =====
 
@@ -111,7 +111,7 @@ Verifying login, logout, and session management.
 [ 3 / 25 ] M3: Connect to SharePoint site...
   OK. Connected as 'app@contoso.onmicrosoft.com'
 
-========================================= END: SHAREPOINT SELFTEST =========================================
+===================================== END: SHAREPOINT SELFTEST =====================================
 25 tests passed, 0 failed.
 ```
 
@@ -256,7 +256,7 @@ RESULT: FAILED
 ===== SELFTEST COMPLETE =====
 OK: 10, EXPECTED FAIL: 1, FAIL: 0
 Test execution completed.
-END: sites_security_scan_selftest() (12.0 secs).
+========================================== END: SELFTEST ===========================================
 ```
 
 **Extended summary:** Summary line before END footer. RESULT on final line before footer.
@@ -264,7 +264,7 @@ END: sites_security_scan_selftest() (12.0 secs).
 15 tests: 12 passed, 2 skipped, 1 failed. Duration: 4.2s
 
 RESULT: FAILED
-=========================================== END: SELFTEST ===========================================
+========================================== END: SELFTEST ===========================================
 ```
 
 ## Complete Examples
@@ -272,7 +272,7 @@ RESULT: FAILED
 ### Example 1: Sites CRUD Selftest
 
 ```
-START: sites_selftest()...
+==================================== START: SITES CRUD SELFTEST ====================================
 
 [ 1 / 9 ] TC-01: Creating test site 'selftest_a1b2c3d4'...
   OK.
@@ -295,13 +295,13 @@ START: sites_selftest()...
 
 ===== SELFTEST COMPLETE =====
 OK: 9, FAIL: 0
-END: sites_selftest() (5.0 secs).
+===================================== END: SITES CRUD SELFTEST =====================================
 ```
 
 ### Example 2: Security Scan Selftest (with expected fail)
 
 ```
-START: sites_security_scan_selftest()...
+================================== START: SECURITY SCAN SELFTEST ===================================
 
 [ 1 / 11 ] TC-01: Connect to selftest site...
   OK. site_url='https://contoso.sharepoint.com/sites/SelftestSite'
@@ -328,13 +328,13 @@ START: sites_security_scan_selftest()...
 
 ===== SELFTEST COMPLETE =====
 OK: 10, EXPECTED FAIL: 1, FAIL: 0
-END: sites_security_scan_selftest() (12.0 secs).
+=================================== END: SECURITY SCAN SELFTEST ====================================
 ```
 
 ### Example 3: Multi-Phase Crawler Selftest
 
 ```
-START: crawler_selftest()...
+=============================== START: MULTI-PHASE CRAWLER SELFTEST ================================
 
 ===== Phase 1: Configuration =====
 [ 1 / 25 ] M1: Config validation - CRAWLER_SELFTEST_SHAREPOINT_SITE...
@@ -379,13 +379,13 @@ START: crawler_selftest()...
 ===== SELFTEST COMPLETE =====
 OK: 24, EXPECTED FAIL: 1, FAIL: 0
 Test execution completed.
-END: crawler_selftest() (2 mins 3 secs).
+================================ END: MULTI-PHASE CRAWLER SELFTEST =================================
 ```
 
 ### Example 4: Data Comparison Test
 
 ```
-======================================= START: DATA EXPORT VALIDATION =======================================
+================================== START: DATA EXPORT VALIDATION ===================================
 Comparing exported CSV against expected output to verify field mapping and data integrity.
 
   Loading expected file 'expected_output.csv'...
@@ -407,13 +407,13 @@ WARNING: Data matches but format differs.
 
 3 validations run. OK: 2, WARNING: 1. Duration: 0.3s
 RESULT: PASSED WITH WARNINGS
-======================================== END: DATA EXPORT VALIDATION ========================================
+=================================== END: DATA EXPORT VALIDATION ====================================
 ```
 
 ### Example 5: Standalone Test Script
 
 ```
-======================================= START: SHAREPOINT INTEGRATION TESTS =======================================
+=============================== START: SHAREPOINT INTEGRATION TESTS ================================
 
 ===== Phase 1: Connection Tests =====
 Testing connection to SharePoint sites with various credentials.
@@ -445,13 +445,13 @@ Testing upload, download, and delete operations.
 
 9 tests executed. OK: 9, FAIL: 0. Duration: 45.2s
 RESULT: PASSED
-======================================== END: SHAREPOINT INTEGRATION TESTS ========================================
+================================ END: SHAREPOINT INTEGRATION TESTS =================================
 ```
 
 ### Example 6: Test with Actual Failure
 
 ```
-START: data_integrity_selftest()...
+================================== START: DATA INTEGRITY SELFTEST ==================================
 
 [ 1 / 5 ] TC-01: Load source data...
   OK. 1000 records loaded.
@@ -475,14 +475,14 @@ Failure details:
     - Missing required field: 'customer_id'
     - Field 'order_date' has wrong type: expected 'date', got 'string'
 
-END: data_integrity_selftest() (2.3 secs).
 RESULT: FAILED
+=================================== END: DATA INTEGRITY SELFTEST ===================================
 ```
 
 ### Example 7: Comparison with Item Lists
 
 ```
-====================================== START: PERMISSION AUDIT COMPARISON ======================================
+================================ START: PERMISSION AUDIT COMPARISON ================================
 Comparing current permissions against baseline snapshot.
 
 Loading baseline 'permissions_baseline.json'...
@@ -507,5 +507,5 @@ Comparing 'permissions_current.json' against 'permissions_baseline.json'...
 
 Comparison complete: 3 added, 0 removed, 2 modified.
 RESULT: DIFFERENCES FOUND
-======================================= END: PERMISSION AUDIT COMPARISON =======================================
+================================= END: PERMISSION AUDIT COMPARISON =================================
 ```

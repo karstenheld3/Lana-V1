@@ -1,0 +1,80 @@
+1
+00:00:00,000 --> 00:00:02,500
+Generic subtitle line number 1 for fixture testing.
+
+2
+00:00:03,000 --> 00:00:05,500
+Generic subtitle line number 2 for fixture testing.
+
+3
+00:00:06,000 --> 00:00:08,500
+Generic subtitle line number 3 for fixture testing.
+
+4
+00:00:09,000 --> 00:00:11,500
+Generic subtitle line number 4 for fixture testing.
+
+5
+00:00:12,000 --> 00:00:14,500
+Generic subtitle line number 5 for fixture testing.
+
+6
+00:00:15,000 --> 00:00:17,500
+Generic subtitle line number 6 for fixture testing.
+
+7
+00:00:18,000 --> 00:00:20,500
+Generic subtitle line number 7 for fixture testing.
+
+8
+00:00:21,000 --> 00:00:23,500
+Generic subtitle line number 8 for fixture testing.
+
+9
+00:00:24,000 --> 00:00:26,500
+Generic subtitle line number 9 for fixture testing.
+
+10
+00:00:27,000 --> 00:00:29,500
+Generic subtitle line number 10 for fixture testing.
+
+11
+00:00:30,000 --> 00:00:32,500
+Generic subtitle line number 11 for fixture testing.
+
+12
+00:00:33,000 --> 00:00:35,500
+Generic subtitle line number 12 for fixture testing.
+
+13
+00:00:36,000 --> 00:00:38,500
+Generic subtitle line number 13 for fixture testing.
+
+14
+00:00:39,000 --> 00:00:41,500
+Generic subtitle line number 14 for fixture testing.
+
+15
+00:00:42,000 --> 00:00:44,500
+Generic subtitle line number 15 for fixture testing.
+
+16
+00:00:45,000 --> 00:00:47,500
+Generic subtitle line number 16 for fixture testing.
+
+17
+00:00:48,000 --> 00:00:50,500
+Generic subtitle line number 17 for fixture testing.
+
+18
+00:00:51,000 --> 00:00:53,500
+Generic subtitle line number 18 for fixture testing.
+
+19
+00:00:54,000 --> 00:00:56,500
+Generic subtitle line number 19 for fixture testing.
+
+20
+00:00:57,000 --> 00:00:59,500
+Generic subtitle line number 20 for fixture testing.
+

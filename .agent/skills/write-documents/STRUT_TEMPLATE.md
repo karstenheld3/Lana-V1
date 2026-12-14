@@ -7,7 +7,7 @@ Template for creating STRUT plans (Structured Thinking notation) that can be emb
 ## When to Use
 
 STRUT plans go to:
-- **`__STRUT_[TOPIC].md`** - Standalone scaffolding file (default, deleted by `/cleanup`)
+- **`_STRUT_[TOPIC].md` in the working folder** when the user requests the STRUT (`/write-strut`, deliverable); **`_agentwork/__STRUT_[TOPIC].md`** when a workflow creates it (scaffolding, deleted by `/cleanup`)
 - **IMPL documents** - Embedded in implementation plans
 - **TASKS documents** - Embedded in task plans
 
@@ -16,7 +16,7 @@ NEVER embed STRUTs in tracking documents (PROGRESS.md, PROBLEMS.md, NOTES.md, FA
 ## Core Rules
 
 - Every phase, step, deliverable has unique ID: `P1`, `P1-S1`, `P1-D1`
-- Steps use AGEN verbs: `[ ] P1-S1 [VERB](params)`
+- Steps use AGEN verbs: `[ ] P1-S1 [VERB](params)`. Verb list with meanings: @skills:promptsystem `PROMPTSYSTEM_AGENTIC_ENGLISH.md`
 - Checkbox states: `[ ]` pending, `[x]` done, `[N]` done N times (retry count)
 - **Objectives link to Deliverables**: `[ ] Goal ← P1-D1, P1-D2`
 - Use box-drawing characters: `├─` `└─` `│` `└─>`
@@ -30,7 +30,7 @@ NEVER embed STRUTs in tracking documents (PROGRESS.md, PROBLEMS.md, NOTES.md, FA
 ├─ Objectives:
 │   ├─ [ ] Goal 1 ← P1-D1, P1-D2
 │   └─ [ ] Goal 2 ← P1-D3
-├─ Strategy: Approach description (may include AWT estimate)
+├─ Strategy: Approach description (may include AWH estimate)
 │   - Model: Claude Opus for analysis and implementation, Sonnet for fixes, Haiku for chores
 │   - Sub-item if needed
 ├─ [ ] P1-S1 [VERB](params)
@@ -53,7 +53,7 @@ NEVER embed STRUTs in tracking documents (PROGRESS.md, PROBLEMS.md, NOTES.md, FA
 ## Node Types
 
 1. **Objectives** - Success criteria linked to Deliverables (`← P1-Dx`), checkboxes, no IDs
-2. **Strategy** - Approach summary, may include AWT estimates and model hints
+2. **Strategy** - Approach summary, may include AWH estimates and model hints
 3. **Steps** - Actions using AGEN verbs (flat list with checkboxes and IDs)
 4. **Deliverables** - Expected outputs (checkboxes with IDs)
 5. **Transitions** - Flow control conditions at phase end
@@ -174,7 +174,7 @@ Use `← Px-Sy` suffix for explicit dependencies within or after Concurrent bloc
 ├─ Objectives:
 │   ├─ [ ] Know what to build ← P1-D3
 │   └─ [ ] Assess complexity ← P1-D1, P1-D2
-├─ Strategy: Ready for design in 5min AWT
+├─ Strategy: Ready for design in 5min AWH
 ├─ [ ] P1-S1 [GATHER](requirements from ticket)
 ├─ [ ] P1-S2 [ANALYZE](existing code)
 ├─ [ ] P1-S3 [ASSESS](complexity)
@@ -228,6 +228,31 @@ Use `← Px-Sy` suffix for explicit dependencies within or after Concurrent bloc
 **Executing:** Start at P1-S1, execute steps, check Deliverables, follow Transitions until `[END]`
 
 **Resuming:** Find first unchecked Deliverable, read Strategy, continue
+
+## Execution Rules
+
+Summary in `promptsystem-core.md` section STRUT Execution. Full rules:
+
+### Execution Algorithm
+
+1. **Locate current position**: Find first unchecked step `[ ] Px-Sy`
+2. **Execute step**: Perform the verb action with given parameters
+3. **Update checkbox**: Mark `[x]` on success, increment `[N]` on retry
+4. **Check deliverables**: After step completion, verify if any `Px-Dy` can be checked
+5. **At phase boundary**: Run `/verify` to evaluate transition conditions
+6. **Follow transition**: Go to next phase, `[CONSULT]`, or `[END]`
+
+### Verification Gates
+
+- **Planning time**: Run `/verify` after creating STRUT plans to validate structure
+- **Phase transitions**: deliverables that are facts (files exist, tests green, guard lines `OK.`) pass on checkboxes plus guard lines; run `/verify` before a transition after a phase with judgement output
+
+### Resuming Interrupted Plans
+
+1. Read PROGRESS.md or document containing STRUT plan
+2. Find first unchecked deliverable `[ ] Px-Dy`
+3. Identify which steps feed that deliverable
+4. Continue from first unchecked step
 
 ## Embedding in Documents
 
