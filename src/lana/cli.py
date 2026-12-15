@@ -15,7 +15,7 @@ from lana.prompt_queue import PromptQueueError, parse_queue
 from lana.loader import BUILTIN_COMMANDS, compute_fingerprint, load_prompt_systems
 from lana.prompt import build_system_prompt
 from lana.providers import scripted_script_path
-from lana.render import Renderer, prompt_approval, prompt_continue, prompt_question
+from lana.render import Renderer, ask_question, prompt_approval, prompt_continue, prompt_question
 from lana.session import SessionStore, resume as resume_session
 from lana.tools import ToolContext, ToolRegistry
 from lana.tools.edit_tools import execute_edit, execute_multi_edit, execute_write_to_file
@@ -295,7 +295,7 @@ def repl(agent: Agent, cost_tracker: CostTracker, prompt_system) -> int:
   try:
     while True:
       try:
-        text = prompt_session.prompt("> ") if prompt_session else input("> ")
+        text = prompt_session.prompt("> ") if prompt_session else ask_question("> ")
       except (EOFError, KeyboardInterrupt):
         break
       text = text.strip()

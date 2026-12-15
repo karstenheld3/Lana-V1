@@ -5,6 +5,7 @@ import sys
 import pytest
 from lana.cli import EXIT_OK, repl
 from lana.events import from_jsonl
+from lana.render import prompt_approval
 from tests.conftest import write_config_dir, write_prompt_system
 from tests.harness import LanaProc
 from tests.scripted_adapter import write_script
@@ -153,3 +154,29 @@ def test_repl_falls_back_when_stdout_is_piped(agent_factory, monkeypatch):
 
   monkeypatch.setattr("builtins.input", raise_eof)
   assert repl(agent, agent.cost_tracker, agent.prompt_system) == EXIT_OK
+
+
+# LANACLI-BG-0001: a line-buffered consumer of a piped stdout holds a prompt without a newline, so the question
+# must be terminated when stdout is not a terminal - otherwise the process looks hung waiting for an invisible answer
+def test_approval_question_is_terminated_when_stdout_is_piped(monkeypatch, capsys):
+  monkeypatch.setattr(sys.stdout, "isatty", lambda: False, raising=False)
+  monkeypatch.setattr("builtins.input", lambda prompt="": "y")
+  assert prompt_approval("read_url_content", "https://example.com") == "yes"
+  captured = capsys.readouterr()
+  assert "Approve? [y/n/a]" in captured.out
+  assert captured.out.endswith("\n")
+
+
+# LANACLI-BG-0001: on a terminal the question stays inline - input() renders it, no extra line is printed
+def test_approval_question_stays_inline_on_a_terminal(monkeypatch, capsys):
+  monkeypatch.setattr(sys.stdout, "isatty", lambda: True, raising=False)
+  seen = {}
+
+  def fake_input(prompt=""):
+    seen["prompt"] = prompt
+    return "n"
+
+  monkeypatch.setattr("builtins.input", fake_input)
+  assert prompt_approval("read_url_content", "https://example.com") == "no"
+  assert seen["prompt"] == "    Approve? [y/n/a] "
+  assert "Approve? [y/n/a]" not in capsys.readouterr().out

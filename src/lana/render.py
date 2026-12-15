@@ -3,7 +3,7 @@
 FR-16 UX-01/02: a status spinner covers the dead air between turn start and first visible output,
 ticking elapsed seconds while thinking stays hidden. DD-24: `error` events render by severity prefix.
 """
-import contextlib, time
+import contextlib, sys, time
 from typing import Optional
 from rich.console import Console
 from lana.cost import CostTracker
@@ -97,12 +97,20 @@ class Renderer:
 
 # ----------------------------------------- START: Interactive Prompts --------------------------------------------------------
 
+# LANACLI-BG-0001: a line-buffered consumer of a piped stdout (tee, CI log) holds a prompt without a newline,
+# so the question never appears and the process looks hung. Terminate the line when stdout is not a terminal.
+def ask_question(question: str) -> str:
+  if sys.stdout.isatty(): return input(question)
+  print(question, flush=True)
+  return input()
+
+
 # y/n/a approval showing exact command line + working directory (FR-12); reads from stdin
 # Returns "yes", "no", or "all" (approve remaining approval-gated calls in this turn)
 def prompt_approval(action: str, detail: str) -> str:
   print(f"  [{action}] {detail}")
   try:
-    answer = input("    Approve? [y/n/a] ").strip().lower()
+    answer = ask_question("    Approve? [y/n/a] ").strip().lower()
   except (EOFError, KeyboardInterrupt):
     return "no"
   if answer in ("a", "all"): return "all"
@@ -115,7 +123,7 @@ def prompt_question(args: dict) -> str:
   options = args.get("options", [])
   for index, option in enumerate(options, start=1): print(f"    {index}) {option['label']} - {option['description']}")
   try:
-    answer = input("    Answer (number or free text): ").strip()
+    answer = ask_question("    Answer (number or free text): ").strip()
   except (EOFError, KeyboardInterrupt):
     return "no answer"
   if answer.isdigit() and 1 <= int(answer) <= len(options):
@@ -126,7 +134,7 @@ def prompt_question(args: dict) -> str:
 
 def prompt_continue(calls_done: int) -> bool:
   try:
-    answer = input(f"  Tool call limit reached ({calls_done} calls). Continue? [y/n] ").strip().lower()
+    answer = ask_question(f"  Tool call limit reached ({calls_done} calls). Continue? [y/n] ").strip().lower()
   except (EOFError, KeyboardInterrupt):
     return False
   return answer in ("y", "yes")
