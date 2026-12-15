@@ -1,6 +1,9 @@
 """TK-012: safety classifier (IP01 TC-26..31, IG-03)."""
+import json
 from pathlib import Path
-from lana.safety import classify, first_token, is_wrapper_invocation, matches_denylist, write_needs_approval
+import pytest
+from lana.config import LanaConfig, create_default_config
+from lana.safety import DEFAULT_COMMAND_DENYLIST, classify, first_token, is_wrapper_invocation, matches_denylist, split_command_segments, write_needs_approval
 
 DENYLIST = ["rm", "del", "rmdir", "erase", "ri", "Remove-Item", "Move-Item", "format", "kill", "pkill", "Stop-Process", "shutdown", "git push --force"]
 
@@ -106,3 +109,93 @@ def test_tc55_classify_empty_command():
 def test_tc56_classify_unknown_policy():
   assert classify("echo hi", "unknown_policy", DENYLIST, safe_to_auto_run=True).action == "ASK"
   assert classify("echo hi", "nonexistent", DENYLIST).action == "ASK"
+
+
+# LANAAUDIT RV-002: the INFO test set (LANAAUDIT-SAFEGATE-IN01 section 8) - a denylisted command in any segment asks in every policy
+SEGMENT_CASES = [
+  ("echo hi", "RUN", "RUN"),
+  ("git status", "RUN", "RUN"),
+  ("python script.py", "RUN", "RUN"),
+  ("rm -rf build", "ASK", "ASK"),
+  ("Remove-Item x", "ASK", "ASK"),
+  ("git push --force origin main", "ASK", "ASK"),
+  ("git push origin main", "RUN", "RUN"),
+  ("git status && rm -rf build", "ASK", "ASK"),
+  ("cd src; Remove-Item -Recurse x", "ASK", "ASK"),
+  ("npm test || rm -rf dist", "ASK", "ASK"),
+  ("Get-ChildItem | Remove-Item", "ASK", "ASK"),
+  ("git status & rm -rf build", "ASK", "ASK"),
+  ("echo hi\nrm -rf build", "ASK", "ASK"),
+  ("echo hi && git status", "RUN", "RUN"),
+  ("cd src && npm test", "RUN", "RUN"),
+  ("echo hi; git status", "RUN", "RUN"),
+  ("dir | findstr x", "RUN", "RUN"),
+  ('echo "a; rm x"', "RUN", "RUN"),
+  ("echo 'a && rm x'", "RUN", "RUN"),
+  ('Write-Host "done; rm -rf x"', "RUN", "RUN"),
+  ('echo "unterminated', "ASK", "ASK"),
+  ("git status &&", "ASK", "ASK"),
+  ('pwsh -Command "Remove-Item x"', "ASK", "ASK"),
+  ('pwsh -Command "echo hi"', "ASK", "ASK"),
+  ('cmd /c "del x"', "ASK", "ASK"),
+  ("bash -c 'rm -rf /'", "ASK", "ASK"),
+  ("echo $(rm -rf x)", "ASK", "ASK"),
+  ('Invoke-Expression "rm -rf x"', "ASK", "ASK"),
+  ('iex "Remove-Item x"', "ASK", "ASK"),
+  ("Start-Process rm -ArgumentList '-rf','x'", "ASK", "ASK"),
+  ("& { rm -rf x }", "ASK", "ASK"),
+  (". { Remove-Item x }", "ASK", "ASK"),
+  ("if (1) { rm -rf x }", "ASK", "ASK"),
+  ("X=1 rm -rf x", "ASK", "ASK"),
+  ("pwsh --% rm -rf x", "ASK", "ASK"),
+  ("pwsh -EncodedCommand cgBtACAALQByAGYA", "ASK", "ASK"),
+  ("echo hi &", "RUN", "RUN"),
+  ("2>&1 echo hi", "RUN", "RUN"),
+  ("echo hi ^& rm -rf x", "ASK", "ASK"),
+]
+
+
+@pytest.mark.parametrize("command_line, auto_action, turbo_action", SEGMENT_CASES)
+def test_segment_denylist_checks_every_segment(command_line, auto_action, turbo_action):
+  assert classify(command_line, "auto", DENYLIST, safe_to_auto_run=True).action == auto_action
+  assert classify(command_line, "turbo", DENYLIST).action == turbo_action
+
+
+# LANAAUDIT RV-002: quoted separators stay inside one segment
+def test_split_command_segments_keeps_quoted_separators():
+  assert split_command_segments('echo "a; rm x"') == ['echo "a; rm x"']
+  assert split_command_segments("echo 'a && rm x'") == ["echo 'a && rm x'"]
+
+
+# LANAAUDIT RV-002: an open quote or a trailing hard separator is unparseable
+def test_split_command_segments_unparseable_returns_empty():
+  assert split_command_segments('echo "unterminated') == []
+  assert split_command_segments("git status &&") == []
+  assert split_command_segments("git status ||") == []
+
+
+# LANAAUDIT RV-002: redirection is not a separator; a trailing & or ; is valid
+def test_split_command_segments_redirection_and_trailing_operator():
+  assert split_command_segments("2>&1 echo hi") == ["2>&1 echo hi"]
+  assert split_command_segments("echo hi &") == ["echo hi"]
+  assert split_command_segments("echo hi;") == ["echo hi"]
+  assert split_command_segments("") == []
+
+
+# LANAAUDIT NEW-01: the constant equals the shipped denylist
+def test_default_command_denylist_is_the_shipped_list():
+  assert DEFAULT_COMMAND_DENYLIST == DENYLIST
+
+
+# LANAAUDIT NEW-01: a fresh zero-setup config carries the shipped denylist
+def test_lana_config_default_denylist_is_a_copy():
+  config = LanaConfig(roles={"generator": {"model_id": "glm-5.2", "effort": "high"}})
+  assert config.command_denylist == DEFAULT_COMMAND_DENYLIST
+  assert config.command_denylist is not DEFAULT_COMMAND_DENYLIST
+
+
+def test_create_default_config_writes_the_denylist(tmp_path):
+  target = tmp_path / "agent-config.json"
+  create_default_config(target)
+  written = json.loads(target.read_text(encoding="utf-8"))
+  assert written["command_denylist"] == DEFAULT_COMMAND_DENYLIST

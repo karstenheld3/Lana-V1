@@ -2,6 +2,8 @@
 
 IG-03: a denylist match NEVER runs without interactive approval, regardless of policy or SafeToAutoRun.
 Scope: guards against ACCIDENTAL destructive commands - not an adversarial-input defense (NFR-05).
+Matching is per segment: a compound command line is split quote-aware and every segment is checked, so a
+denylisted command behind `&&`, `;`, `|`, `&`, or a newline still asks (LANAAUDIT RV-002).
 """
 import shlex
 from dataclasses import dataclass
@@ -9,6 +11,11 @@ from pathlib import Path
 
 SHELL_WRAPPERS = ("pwsh", "powershell", "cmd", "bash")
 WRAPPER_EXECUTION_FLAGS = ("-command", "-c", "/c")
+HIDDEN_COMMAND_TOKENS = ("invoke-expression", "iex", "start-process")
+HARD_SEPARATORS = ("&&", "||", "|", "|&")
+
+# LANAAUDIT NEW-01: the shipped denylist; a fresh zero-setup config carries the same list
+DEFAULT_COMMAND_DENYLIST = ["rm", "del", "rmdir", "erase", "ri", "Remove-Item", "Move-Item", "format", "kill", "pkill", "Stop-Process", "shutdown", "git push --force"]
 
 
 @dataclass
@@ -43,15 +50,140 @@ def is_wrapper_invocation(command_line: str) -> bool:
   return False
 
 
-# Denylist match: single-token entries match the first token; multi-token entries prefix-match the command line (case-insensitive)
-def matches_denylist(command_line: str, denylist: list[str]) -> bool:
-  token = first_token(command_line)
-  lowered_line = command_line.strip().casefold()
+# LANAAUDIT RV-002: drop leading NAME=value words (bash env-prefix form) before matching
+def strip_env_prefix(segment: str) -> str:
+  words = segment.split()
+  index = 0
+  while index < len(words) and "=" in words[index]:
+    name = words[index].partition("=")[0]
+    if not name or not name.replace("_", "").isalnum(): break
+    index += 1
+  if index == 0: return segment
+  return " ".join(words[index:])
+
+
+# LANAAUDIT RV-002: quote-aware split on the separator union of PowerShell, cmd, and bash; [] means unparseable
+def split_command_segments(command_line: str) -> list[str]:
+  segments = []
+  current = []
+  quote = ""
+  last_separator = ""
+  index = 0
+  length = len(command_line)
+  while index < length:
+    char = command_line[index]
+    if quote:
+      current.append(char)
+      if char == quote:
+        if index + 1 < length and command_line[index + 1] == quote:  # doubled quote stays inside the string
+          current.append(quote)
+          index += 2
+          continue
+        quote = ""
+      index += 1
+      continue
+    if char in ("'", '"'):
+      quote = char
+      current.append(char)
+      index += 1
+      continue
+    if char in ("\n", "\r") or char == ";":
+      segments.append("".join(current))
+      current = []
+      last_separator = char
+      index += 1
+      continue
+    if char == "&":
+      if index + 1 < length and command_line[index + 1] == "&":
+        segments.append("".join(current))
+        current = []
+        last_separator = "&&"
+        index += 2
+        continue
+      if index + 1 < length and command_line[index + 1] == ">":  # &>out redirection, not a separator
+        current.append(char)
+        index += 1
+        continue
+      if current and current[-1] == ">" and index + 1 < length and command_line[index + 1].isdigit():  # 2>&1 redirection
+        current.append(char)
+        index += 1
+        continue
+      segments.append("".join(current))
+      current = []
+      last_separator = "&"
+      index += 1
+      continue
+    if char == "|":
+      if index + 1 < length and command_line[index + 1] in ("|", "&"):
+        segments.append("".join(current))
+        current = []
+        last_separator = command_line[index:index + 2]
+        index += 2
+        continue
+      segments.append("".join(current))
+      current = []
+      last_separator = "|"
+      index += 1
+      continue
+    current.append(char)
+    if not char.isspace(): last_separator = ""
+    index += 1
+  if quote: return []  # unterminated quote: unparseable
+  if last_separator in HARD_SEPARATORS and not "".join(current).strip(): return []  # trailing &&, ||, |, |&: unparseable
+  segments.append("".join(current))
+  retVal = []
+  for segment in segments:
+    stripped = segment.strip()
+    if stripped: retVal.append(stripped)
+  return retVal
+
+
+# LANAAUDIT RV-002: constructs whose inner command a text scan cannot read
+def has_hidden_command(command_line: str) -> bool:
+  quote = ""
+  index = 0
+  length = len(command_line)
+  while index < length:
+    char = command_line[index]
+    if quote:
+      if char == quote:
+        if index + 1 < length and command_line[index + 1] == quote:
+          index += 2
+          continue
+        quote = ""
+      index += 1
+      continue
+    if char in ("'", '"'):
+      quote = char
+      index += 1
+      continue
+    if char == "$" and index + 1 < length and command_line[index + 1] == "(": return True
+    if char == "`": return True
+    if char in ("{", "}"): return True
+    if command_line.startswith("--%", index): return True
+    index += 1
+  for word in command_line.casefold().split():
+    if word == "-encodedcommand": return True
+  return first_token(command_line) in HIDDEN_COMMAND_TOKENS
+
+
+# Denylist match on one segment: single-token entries match the first token; multi-token entries prefix-match the segment
+def segment_matches_denylist(segment: str, denylist: list[str]) -> bool:
+  normalized = strip_env_prefix(segment)
+  token = first_token(normalized)
+  lowered_segment = normalized.strip().casefold()
   for entry in denylist:
     entry_folded = entry.strip().casefold()
     if " " in entry_folded:
-      if lowered_line.startswith(entry_folded): return True
+      if lowered_segment.startswith(entry_folded): return True
     elif token == entry_folded: return True
+  return False
+
+
+# Denylist match: every segment of the command line is checked (LANAAUDIT RV-002)
+def matches_denylist(command_line: str, denylist: list[str]) -> bool:
+  for segment in split_command_segments(command_line):
+    if segment_matches_denylist(segment, denylist): return True
   return False
 
 
@@ -59,12 +191,17 @@ def classify(command_line: str, policy: str, denylist: list[str], safe_to_auto_r
   """
   Decide RUN or ASK for a command (FR-12 policy matrix).
 
-  └── 1. wrapper invocation (pwsh/powershell/cmd/bash + -Command/-c//c) -> ASK in auto and turbo (inner commands never parsed)
-  └── 2. denylist match -> ASK always (IG-03, un-bypassable)
-  └── 3. manual -> ASK | auto -> RUN only with SafeToAutoRun | turbo -> RUN
+  └── 1. denylist match in any segment -> ASK always (IG-03, un-bypassable)
+  └── 2. manual -> ASK
+  └── 3. unparseable line, hidden command, or shell wrapper -> ASK in auto and turbo (inner command never parsed)
+  └── 4. auto -> RUN only with SafeToAutoRun | turbo -> RUN
   """
-  if matches_denylist(command_line, denylist): return Decision("ASK", f"denylist match on '{first_token(command_line)}'")
+  segments = split_command_segments(command_line)
+  for segment in segments:
+    if segment_matches_denylist(segment, denylist): return Decision("ASK", f"denylist match on '{first_token(strip_env_prefix(segment))}'")
   if policy == "manual": return Decision("ASK", "policy manual: every command requires approval")
+  if command_line.strip() and not segments: return Decision("ASK", "unparseable command line: segments cannot be determined")
+  if has_hidden_command(command_line): return Decision("ASK", "hidden command: inner command is not parsed")
   if is_wrapper_invocation(command_line): return Decision("ASK", "shell wrapper invocation: inner command is not parsed")
   if policy == "auto":
     if safe_to_auto_run: return Decision("RUN", "policy auto + SafeToAutoRun")
