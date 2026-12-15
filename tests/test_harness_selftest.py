@@ -26,6 +26,7 @@ def normalized_signature(events) -> list:
   signature = []
   for event in events:
     payload = event.model_dump(exclude={"ts"})
+    payload.pop("wire_content", None)  # RV-003: carries the per-workspace cwd and the run date, so it differs between runs
     signature.append(payload)
   return signature
 

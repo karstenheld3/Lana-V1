@@ -54,8 +54,8 @@ def test_second_prompt_after_limit_exit_is_paired(agent_factory, tmp_path):
 # --- P2-S2: provider payload builders -------------------------------------------------
 
 # Anthropic: one tool_result per tool_use id, opening the next user message.
-# Source: _INFO_ANTAPI-23_TOOL_USE.md section "Tool Use Loop" (lines 109-120) - the loop appends
-# one user message holding a tool_result block for every tool_use block of the assistant turn.
+# Source: _INFO_ANTAPI-23_TOOL_USE.md (Anthropic_API_2026-11-11) section "Agentic Tool Loop" (lines 109-120) -
+# the loop appends one user message holding a tool_result block for every tool_use block of the assistant turn.
 def anthropic_pairs(payload):
   call_ids, result_ids = [], []
   for item in payload:
@@ -66,9 +66,9 @@ def anthropic_pairs(payload):
 
 
 # OpenAI Responses: function_call_output per function_call call_id.
-# Source: _INFO_OAIAPI-12_TOOLS_OVERVIEW.md line 19 "Tool results must be provided back to model
-# for response continuation". The exact Responses item shape is not documented in the snapshot
-# (findings entry), so this extractor asserts id pairing only.
+# Source: _INFO_OAIAPI-12_TOOLS_OVERVIEW.md (OpenAI_API_2026-11-20) line 19 "Tool results must be provided back
+# to model for response continuation". The exact Responses item shape is not documented in the snapshot
+# (findings entry 1, LANAAUDIT-PR-0008), so this extractor asserts id pairing only.
 def openai_pairs(payload):
   call_ids, result_ids = [], []
   for item in payload:
@@ -78,8 +78,8 @@ def openai_pairs(payload):
 
 
 # Z.AI chat: role tool message per tool_calls[].id.
-# Source: none - _INFO_ZAIAPI-IN10_TOOL_STREAMING.md documents tool_stream only (findings entry),
-# so this extractor asserts id pairing only.
+# Source: none - _INFO_ZAIAPI-IN10_TOOL_STREAMING.md (ZAI_API_2026-11-11) documents tool_stream only
+# (findings entry 2, LANAAUDIT-PR-0008), so this extractor asserts id pairing only.
 def zai_pairs(payload):
   call_ids, result_ids = [], []
   for item in payload:
