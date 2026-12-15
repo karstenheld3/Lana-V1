@@ -136,12 +136,13 @@ def terminate_tool_processes(context, include_background: bool = True) -> tuple[
     try:
       if process.job_handle is not None:  # LANAAUDIT RV-008: whole tree, including orphaned grandchildren
         kernel32.TerminateJobObject(process.job_handle, 1)
-        process.popen.wait(timeout=TERMINATE_WAIT_SECONDS)
-        kernel32.CloseHandle(process.job_handle)
+        kernel32.CloseHandle(process.job_handle)  # kill-on-close ends anything TerminateJobObject missed
         process.job_handle = None
+      elif os.name == "nt" and getattr(process.popen, "pid", None) is not None:  # no job: taskkill still ends a live tree
+        subprocess.run(["taskkill", "/PID", str(process.popen.pid), "/T", "/F"], capture_output=True)
       else:
         process.popen.terminate()
-        process.popen.wait(timeout=TERMINATE_WAIT_SECONDS)
+      process.popen.wait(timeout=TERMINATE_WAIT_SECONDS)
       terminated.append(label)
     except Exception:
       survivors.append(label)
