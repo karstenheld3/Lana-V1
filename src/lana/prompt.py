@@ -8,7 +8,7 @@ from lana.loader import PromptSystem
 
 # Tools referenced by prompt system content but not yet implemented, with fallback guidance (RV01 RF-04)
 UNAVAILABLE_TOOLS = [
-  ("code_search", "use grep_search with targeted patterns instead"),
+  ("code_search", "use {search_tool} with targeted patterns instead"),
   ("create_memory", "state that memories are unavailable; important context belongs in workspace files"),
   ("read_terminal", "state that IDE terminal access is unavailable"),
   ("browser_preview", "state that browser tools are unavailable"),
@@ -95,9 +95,11 @@ def build_user_rules_section(prompt_system: PromptSystem) -> str:
   return "\n".join(lines)
 
 
-def build_capability_notice() -> str:
+# LANAAUDIT RV-014: the code_search fallback names the search tool the registry actually offers
+def build_capability_notice(registered_tool_names=None) -> str:
+  search_tool = "search" if registered_tool_names is not None and "search" in registered_tool_names else "grep_search"
   lines = ["<capability_notice>", "The loaded prompt system content may reference tools that are NOT available in this environment. Unavailable tools and fallbacks:"]
-  for tool_names, fallback in UNAVAILABLE_TOOLS: lines.append(f"- {tool_names}: {fallback}")
+  for tool_names, fallback in UNAVAILABLE_TOOLS: lines.append(f"- {tool_names}: {fallback.replace('{search_tool}', search_tool)}")
   lines.append("Never claim to have used an unavailable tool. State the limitation and use the fallback.")
   lines.append("</capability_notice>")
   return "\n".join(lines)
@@ -156,16 +158,17 @@ def build_workspace_information(workspace_info: dict) -> str:
   return "\n".join(lines)
 
 
-def build_system_prompt(prompt_system: PromptSystem, workspace_info: dict) -> str:
+def build_system_prompt(prompt_system: PromptSystem, workspace_info: dict, registered_tool_names=None) -> str:
   """
   Assemble the system prompt in the fixed FR-17 section order (cache-stable).
 
   └── identity, principles, tools_and_commands, domain_clauses, reply_format,
       workflows, user_rules, capability_notice, user_information, workspace_information,
       memory_system, closing_line
+  └── registered_tool_names: the tool names the registry offers; the capability notice derives its search fallback from them
   """
   sections = [IDENTITY, PRINCIPLES, TOOLS_AND_COMMANDS, DOMAIN_CLAUSES, REPLY_FORMAT,
-              build_workflows_section(prompt_system), build_user_rules_section(prompt_system), build_capability_notice(), build_user_information(workspace_info),
+              build_workflows_section(prompt_system), build_user_rules_section(prompt_system), build_capability_notice(registered_tool_names), build_user_information(workspace_info),
               build_workspace_information(workspace_info), MEMORY_SYSTEM, CLOSING_LINE]
   return "\n\n".join(sections)
 

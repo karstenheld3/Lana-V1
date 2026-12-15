@@ -1,6 +1,13 @@
 """TK-009: registry dispatch, validation, cap_result (IS-06, EC-04/22/23)."""
+import re
 import pytest
+from lana.acp.translator import TOOL_KINDS
+from lana.prompt import build_capability_notice
 from lana.tools import ToolContext, ToolError, ToolRegistry, cap_result
+from lana.tools.definitions import DESCRIPTION_TEMPLATES, UNIFIED_DESCRIPTION
+
+# Every tool name the definitions module can offer, for both unified_file_search_tool values
+ALL_TOOL_NAMES = list(DESCRIPTION_TEMPLATES) + list(UNIFIED_DESCRIPTION)
 
 
 @pytest.fixture
@@ -55,3 +62,23 @@ def test_run_command_substitution():
   registry.register("run_command", lambda args, context: "")
   description = registry.definitions["run_command"]["description"]
   assert "Operating System: windows. Shell: pwsh." in description and "{OS}" not in description
+
+
+# LANAAUDIT RV-014: every offered tool has a specific ACP kind, for both unified_file_search_tool values
+@pytest.mark.parametrize("unified", [False, True])
+def test_every_registered_tool_has_acp_kind(unified):
+  registry = ToolRegistry(os_name="windows", shell="pwsh", unified_file_search_tool=unified)
+  for name in registry.definitions:
+    assert name in TOOL_KINDS, f"registered tool '{name}' has no TOOL_KINDS entry"
+
+
+# LANAAUDIT RV-014: the capability notice names no tool that the registry does not offer
+@pytest.mark.parametrize("unified", [False, True])
+def test_capability_notice_names_only_registered_tools(unified):
+  registry = ToolRegistry(os_name="windows", shell="pwsh", unified_file_search_tool=unified)
+  notice = build_capability_notice(list(registry.definitions))
+  for name in ALL_TOOL_NAMES:
+    if name in registry.definitions: continue
+    assert not re.search(rf"\b{re.escape(name)}\b", notice), f"capability notice names unregistered tool '{name}'"
+  expected_search_tool = "search" if unified else "grep_search"
+  assert f"use {expected_search_tool} with targeted patterns instead" in notice

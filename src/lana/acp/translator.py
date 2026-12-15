@@ -6,10 +6,11 @@ no-op. Owns messageId rotation - one logical message per turn (DD-06, v2 forward
 import json
 from lana.acp import log
 
-# FR-07: 16 tools -> ACP kinds (LANAACPB-IN01 / ACP-IN08 kind vocabulary)
+# FR-07: 17 tools -> ACP kinds (LANAACPB-IN01 / ACP-IN08 kind vocabulary); 16 legacy plus the unified search tool
 TOOL_KINDS = {
   "read_file": "read", "list_dir": "read", "view_content_chunk": "read",
   "grep_search": "search", "find_by_name": "search", "trajectory_search": "search",
+  "search": "search",  # LANAAUDIT RV-014: unified replacement for grep_search + find_by_name
   "edit": "edit", "multi_edit": "edit", "write_to_file": "edit",
   "run_command": "execute", "command_status": "execute",
   "search_web": "fetch", "read_url_content": "fetch",

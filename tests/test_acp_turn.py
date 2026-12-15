@@ -34,7 +34,7 @@ def test_tc44_translator_exhaustive(capsys):
   stderr_text = capsys.readouterr().err
   assert "checkpoint_created not forwarded" in stderr_text  # documented omission
   assert "prompt_step not forwarded" in stderr_text  # documented omission (headless-only, FR-12)
-  assert len(TOOL_KINDS) == 16  # FR-07
+  assert len(TOOL_KINDS) == 17  # FR-07: 16 legacy tools plus the unified search tool (LANAAUDIT RV-014)
 
 
 # ------------------------------------------- END: TC-44 unit ---------------------------------------------------------

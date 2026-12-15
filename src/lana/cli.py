@@ -145,9 +145,9 @@ def build_runtime(args, workspace: Path, interactive: bool, app_dir: Path | None
   git_root = find_git_root(workspace)
   workspace_info = {"os": platform.system().lower(), "workspace": str(workspace), "git_root": str(git_root) if git_root else "", "agent_folder": str(app.agent_folder),
                     "workspace_tree_max_depth": app.lana.workspace_tree_max_depth, "workspace_tree_max_lines": app.lana.workspace_tree_max_lines}
-  system_prompt = build_system_prompt(prompt_system, workspace_info)
   unified = app.lana.unified_file_search_tool
   registry = ToolRegistry(os_name=workspace_info["os"], shell="pwsh", skills=prompt_system.skills, unified_file_search_tool=unified)
+  system_prompt = build_system_prompt(prompt_system, workspace_info, list(registry.definitions))  # LANAAUDIT RV-014: notice follows the offered tools
   executors = {**_EXECUTORS_BASE, **(_EXECUTORS_UNIFIED_SEARCH if unified else _EXECUTORS_LEGACY_SEARCH)}
   for name, executor in executors.items(): registry.register(name, executor)
   tools_dir = (app_dir or workspace) / ".agent-tools"
