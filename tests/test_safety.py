@@ -3,7 +3,8 @@ import json
 from pathlib import Path
 import pytest
 from lana.config import LanaConfig, create_default_config
-from lana.safety import DEFAULT_COMMAND_DENYLIST, classify, first_token, is_wrapper_invocation, matches_denylist, split_command_segments, write_needs_approval
+from lana.safety import DEFAULT_COMMAND_DENYLIST, classify, first_token, is_wrapper_invocation, matches_denylist, protected_path_verdict, split_command_segments, write_needs_approval
+from tests.conftest import collect_events
 
 DENYLIST = ["rm", "del", "rmdir", "erase", "ri", "Remove-Item", "Move-Item", "format", "kill", "pkill", "Stop-Process", "shutdown", "git push --force"]
 
@@ -199,3 +200,53 @@ def test_create_default_config_writes_the_denylist(tmp_path):
   create_default_config(target)
   written = json.loads(target.read_text(encoding="utf-8"))
   assert written["command_denylist"] == DEFAULT_COMMAND_DENYLIST
+
+
+# LANAAUDIT RV-004: the key file is denied, config and agent folder paths ask for a write
+def test_protected_path_verdict(tmp_path):
+  config_dir = tmp_path / ".agent-data" / "config"
+  agent_folder = tmp_path / ".agent"
+  config_dir.mkdir(parents=True)
+  agent_folder.mkdir()
+  key_file = config_dir / ".api-keys.txt"
+  key_file.write_text("OPENAI_API_KEY=sk-test\n", encoding="utf-8")
+  assert protected_path_verdict(key_file, config_dir, agent_folder) == "deny_read"
+  assert protected_path_verdict(config_dir / ".." / "config" / ".api-keys.txt", config_dir, agent_folder) == "deny_read"
+  assert protected_path_verdict(config_dir / ".API-KEYS.TXT", config_dir, agent_folder) == "deny_read"
+  assert protected_path_verdict(config_dir / "agent-config.json", config_dir, agent_folder) == "ask_write"
+  assert protected_path_verdict(agent_folder / "rules" / "main.md", config_dir, agent_folder) == "ask_write"
+  assert protected_path_verdict(tmp_path / "notes.md", config_dir, agent_folder) == "none"
+
+
+# LANAAUDIT RV-004: read_file of the key file is blocked before dispatch
+def test_read_file_of_key_file_is_blocked(agent_factory, tmp_path):
+  key_file = tmp_path / "ws" / ".agent-data" / "config" / ".api-keys.txt"
+  turns = [
+    {"text": "Reading.", "tool_calls": [{"name": "read_file", "args": {"file_path": str(key_file)}}], "usage": {"input": 200, "output": 10}},
+    {"text": "Done.", "usage": {"input": 300, "output": 10}},
+  ]
+  agent = agent_factory(turns)
+  events = collect_events(agent, "read the key file")
+  finished = [event for event in events if event.type == "tool_call_finished"]
+  assert finished[0].status == "error"
+  assert finished[0].result == "Access to the API key file is blocked (protected path)."
+
+
+# LANAAUDIT RV-004: editing Lana's own config asks in every policy
+def test_edit_of_config_asks_in_turbo(agent_factory, tmp_path):
+  config_file = tmp_path / "ws" / ".agent-data" / "config" / "agent-config.json"
+  turns = [
+    {"text": "Editing.", "tool_calls": [{"name": "edit", "args": {"file_path": str(config_file), "old_string": "a", "new_string": "b"}}], "usage": {"input": 200, "output": 10}},
+    {"text": "Done.", "usage": {"input": 300, "output": 10}},
+  ]
+  asked = []
+
+  def fake_approval(action, detail):
+    asked.append((action, detail))
+    return False
+
+  agent = agent_factory(turns, lana_overrides={"execution_policy": "turbo"}, approve_callback=fake_approval)
+  events = collect_events(agent, "edit the config")
+  approvals = [event for event in events if event.type == "approval_required"]
+  assert len(approvals) == 1 and approvals[0].action == "write_protected_path"
+  assert asked == [("write_protected_path", str(config_file))]

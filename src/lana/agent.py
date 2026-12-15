@@ -13,13 +13,15 @@ from lana.events import ApprovalRequired, ErrorEvent, TextDelta, ThinkingDelta, 
 from lana.loader import PromptSystem
 from lana.models import Message, ToolCall
 from lana.providers import get_adapter
-from lana.safety import classify, matches_denylist, write_needs_approval
+from lana.safety import classify, matches_denylist, protected_path_verdict, write_needs_approval
 from lana.session import SessionStore
 from lana.tools import ToolContext, ToolError, ToolRegistry
 
 APPROVAL_DENIED_NON_INTERACTIVE = "approval denied (non-interactive session)"
 APPROVAL_DENIED_BY_USER = "approval denied by user"
+PROTECTED_READ_BLOCKED = "Access to the API key file is blocked (protected path)."
 WRITE_TOOLS = ("edit", "multi_edit", "write_to_file")
+FILE_READ_TOOLS = ("read_file",)  # LANAAUDIT RV-004: registry tools whose path argument names one file whose content is returned
 CONTEXT_OVERFLOW_MARKERS = ("context_length_exceeded", "maximum context length", "prompt is too long", "too many tokens", "context window", "input length exceeds")
 
 
@@ -100,9 +102,18 @@ class Agent:
     if call.name in WRITE_TOOLS:
       target = args.get("file_path") or args.get("TargetFile") or ""
       if target and write_needs_approval(target, self.tool_context.workspace): return True, "write_outside_workspace", str(target)
+      if target and protected_path_verdict(target, self.app.config_dir, self.app.agent_folder) == "ask_write": return True, "write_protected_path", str(target)
       return False, "", ""
     if call.name == "read_url_content": return True, "read_url_content", args.get("Url", "")
     return False, "", ""
+
+  # LANAAUDIT RV-004: the key file is never readable through a file tool
+  def protected_read_blocked(self, call: ToolCall, args: dict) -> Optional[str]:
+    if call.name not in FILE_READ_TOOLS: return None
+    target = args.get("file_path") or ""
+    if not target: return None
+    if protected_path_verdict(target, self.app.config_dir, self.app.agent_folder) != "deny_read": return None
+    return PROTECTED_READ_BLOCKED
 
   # Resolve the approval gate; returns the ApprovalRequired event to yield (or None) and applies denial to the call (BG-0001)
   async def resolve_approval(self, call: ToolCall, args: dict) -> Optional[ApprovalRequired]:
@@ -223,9 +234,13 @@ class Agent:
         except ValueError as error:
           args, call.status, call.result = None, "error", f"Invalid tool arguments: {error}"
         if args is not None:
-          approval_event = await self.resolve_approval(call, args)
-          if approval_event is not None: yield self.emit(approval_event)
-          if call.status != "error": await self.dispatch_call(call, args)
+          blocked = self.protected_read_blocked(call, args)  # LANAAUDIT RV-004: no dispatch, no file access
+          if blocked is not None:
+            call.status, call.result = "error", blocked
+          else:
+            approval_event = await self.resolve_approval(call, args)
+            if approval_event is not None: yield self.emit(approval_event)
+            if call.status != "error": await self.dispatch_call(call, args)
         error_field = {"err": (call.result or "")[:300]} if call.status != "ok" else {}  # FR-03: error text on failed calls (IG-05: 300-char cap)
         dlog("tool", "end", tool=call.name, dur_ms=int((time.perf_counter() - call_started_at) * 1000), status=call.status, chars=len(call.result or ""), **error_field)
         self.messages.append(Message(role="tool", content=call.result or "", tool_call_id=call.id))

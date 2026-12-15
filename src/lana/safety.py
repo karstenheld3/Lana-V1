@@ -13,6 +13,7 @@ SHELL_WRAPPERS = ("pwsh", "powershell", "cmd", "bash")
 WRAPPER_EXECUTION_FLAGS = ("-command", "-c", "/c")
 HIDDEN_COMMAND_TOKENS = ("invoke-expression", "iex", "start-process")
 HARD_SEPARATORS = ("&&", "||", "|", "|&")
+PROTECTED_KEY_FILE_NAME = ".api-keys.txt"  # LANAAUDIT RV-004: never readable through a file tool
 
 # LANAAUDIT NEW-01: the shipped denylist; a fresh zero-setup config carries the same list
 DEFAULT_COMMAND_DENYLIST = ["rm", "del", "rmdir", "erase", "ri", "Remove-Item", "Move-Item", "format", "kill", "pkill", "Stop-Process", "shutdown", "git push --force"]
@@ -222,3 +223,21 @@ def write_needs_approval(target_path: str | Path, workspace: Path) -> bool:
     return False
   except ValueError:
     return True
+
+
+# LANAAUDIT RV-004: the key file is never readable; config and agent folder paths always ask for a write
+def protected_path_verdict(target_path: str | Path, config_dir: str | Path, agent_folder: str | Path) -> str:
+  try:
+    resolved = Path(target_path).resolve()
+    config_root = Path(config_dir).resolve()
+    agent_root = Path(agent_folder).resolve()
+  except (OSError, ValueError):
+    return "none"
+  if resolved.parent == config_root and resolved.name.casefold() == PROTECTED_KEY_FILE_NAME: return "deny_read"
+  for root in (config_root, agent_root):
+    try:
+      resolved.relative_to(root)
+      return "ask_write"
+    except ValueError:
+      continue
+  return "none"
