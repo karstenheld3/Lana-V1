@@ -10,7 +10,7 @@ Lana uses a **prompt system** called IPPS (rules, workflows, skills) that define
 
 **Requirements**: Windows x64 and an API key for every provider your configured models use. The shipped defaults need **Z.AI** (generator) and **OpenAI** (summarizer, web search) -- see [Choosing Models](#choosing-models) to run on a single provider.
 
-1. Download `lana.exe` from the [latest release](https://github.com/karstenheld3/Lana-V1/releases/latest)
+1. Download the `lana-*-win-x64.exe` asset from the [latest release](https://github.com/karstenheld3/Lana-V1/releases/latest) and rename it to `lana.exe`
 2. Open a terminal in the folder where you downloaded it
 3. Run it:
 
@@ -28,18 +28,18 @@ ANTHROPIC_API_KEY=sk-ant-...
 
 5. Run `.\lana.exe` again -- you're ready to go.
 
-The first launch takes 1-5 minutes because Lana extracts its embedded Python and installs dependencies from PyPI (needs internet).
+The first launch takes several minutes: Lana extracts its embedded Python and installs dependencies from PyPI, so it needs internet access. The time depends on your network and machine.
 
 ### Choosing Models
 
-Lana ships with working defaults. To change models, edit `.agent-data/config/agent-config.json`:
+Lana ships with the defaults shown below. To change models, edit `.agent-data/config/agent-config.json`:
 
 ```json
 {
   "roles": {
     "generator":  { "model_id": "glm-5.2", "effort": "high" },
-    "summarizer": { "model_id": "gpt-4.1-mini", "effort": "low" },
-    "websearch":  { "model_id": "gpt-4.1-mini", "effort": "low" }
+    "summarizer": { "model_id": "gpt-5.6-luna", "effort": "low" },
+    "websearch":  { "model_id": "gpt-5.6-luna", "effort": "low" }
   }
 }
 ```
@@ -69,7 +69,7 @@ To run on a single provider, point all three roles at models from that provider.
 ## Prerequisites
 
 - **Windows x64** -- Lana currently targets Windows only (shell commands, binary distribution, path handling)
-- **An API key** for every provider your configured models use: [OpenAI](https://platform.openai.com/api-keys), [Anthropic](https://console.anthropic.com/settings/keys), or Z.AI
+- **An API key** for every provider your configured models use: [OpenAI](https://platform.openai.com/api-keys), [Anthropic](https://console.anthropic.com/settings/keys), or Z.AI. The shipped defaults need Z.AI and OpenAI
 
 Python 3.12+ and Rust toolchain are auto-installed by `InstallBuildTools.bat` if missing (via winget).
 
