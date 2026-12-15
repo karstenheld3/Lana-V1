@@ -94,7 +94,7 @@ OPENAI_API_KEY=sk-...
 ANTHROPIC_API_KEY=sk-ant-...
 ```
 
-**Why a key file instead of environment variables?** Environment variables are global to the user session -- every process can read them, including other tools, extensions, or scripts that happen to run alongside Lana. `.agent-data/config/.api-keys.txt` is read only by Lana's own startup code and is gitignored by default, so keys stay scoped to this workspace and never leak into child processes or other applications. If both exist, the environment variable wins per provider -- useful for temporary CI overrides. The startup banner shows where each key came from (`env` or `.api-keys.txt`).
+**Why a key file instead of environment variables?** Environment variables are global to the user session -- every process can read them, including other tools, extensions, or scripts that happen to run alongside Lana. `.agent-data/config/.api-keys.txt` is read by Lana's own startup code, Lana's file tools refuse to read it, and it is gitignored by default, so keys stay scoped to this workspace and never leak into child processes or other applications. If both exist, the environment variable wins per provider -- useful for temporary CI overrides. The startup banner shows where each key came from (`env` or `.api-keys.txt`).
 
 ## What Lana Can Do
 
@@ -103,14 +103,18 @@ Once running, you interact by typing at the `>` prompt:
 - **Free text** -- ask Lana to read code, fix bugs, write features, explain files
 - **`/workflow`** -- invoke a workflow (e.g. `/prime` to load project context, `/commit` to create git commits, `/verify` to check work against specs)
 - **Web research** -- Lana can search the web and read URLs to gather information, powering workflows like `/deep-research` and `/research`
-- **Session resume** -- every session is saved as a JSONL file; pick up where you left off with `--resume`
+- **Session resume** -- every session is saved as a JSONL file; `--resume` replays the messages the model received, including the expanded workflow text and the user metadata
 - **Headless automation** -- run a single prompt (`-p "..."`) or a [queue of prompts](docs/PROMPT_FILE_FORMAT.md) (`--prompt-file`) for scripted workflows and CI pipelines
 - **`/selftest`** -- verify environment health: config, prompt system, model connectivity
 - **`/help`** -- list all loaded workflows
 - **`/cost`** -- show API spend for the current session
 - **`/exit`** or **Ctrl+C** -- stop
 
-Lana has 15 built-in tools: read/write/edit files, run shell commands, search code, manage todos, do web research, and more. In `manual` mode every shell command and every URL read needs your approval, and file writes outside the workspace always ask; edits inside the workspace run without a prompt. Lana automatically manages context length via checkpoint compaction -- long sessions work without manual intervention.
+Lana has 15 built-in tools: read/write/edit files, run shell commands, search code, manage todos, do web research, and more.
+
+**Approvals.** In `manual` mode every shell command and every URL read needs your approval, and writes outside the workspace always ask. File edits inside the workspace run without a prompt, except writes into Lana's config and rules folders, which always ask. A command that matches the denylist asks in every policy, in every segment of a compound command line, and is never covered by "approve all" or "Always allow". The guard targets accidental destructive commands, not adversarial input: `run_command` can still read any file the shell can read.
+
+**Long sessions.** Lana compacts the conversation when the context reaches `compaction_threshold_fraction` of the generator's context window, capped by `compaction_threshold_max_tokens` (defaults 0.6 and 150000); both settings live in `agent-config.json`.
 
 ## Configuration
 
@@ -122,8 +126,9 @@ Lana has 15 built-in tools: read/write/edit files, run shell commands, search co
   - `manual` (default) -- every shell command needs your approval
   - `auto` -- commands the model marks `SafeToAutoRun` run automatically, the rest ask
   - `turbo` -- every command runs automatically (use only in trusted workspaces)
-  - Under all three policies a denylist match and a shell-wrapper invocation (`pwsh -Command`, `cmd /c`, ...) always ask
-- **`command_denylist`** -- commands that always require approval and never run automatically (e.g. `rm`, `del`, `format`)
+  - Under all three policies a denylist match in any segment and a shell-wrapper invocation (`pwsh -Command`, `cmd /c`, ...) always ask
+- **`command_denylist`** -- commands that always require approval and never run automatically (e.g. `rm`, `del`, `format`); a remembered "Always allow" or "approve all" never covers them
+- **`compaction_threshold_fraction`** / **`compaction_threshold_max_tokens`** -- Lana compacts when the context reaches this share of the generator window, capped at this token count (defaults 0.6 and 150000)
 
 **API keys** resolve in order: environment variables (`OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `ZAI_API_KEY`) first, then `.agent-data/config/.api-keys.txt`. The key file is recommended (see Quick Start).
 
@@ -162,7 +167,7 @@ See [Prompt Queue File Format](docs/PROMPT_FILE_FORMAT.md) for the `--prompt-fil
 ## Tests
 
 ```powershell
-test.bat                    # offline suite (369 tests, no API keys needed)
+test.bat                    # offline suite (no API keys needed)
 test.bat -m live            # live smoke tests (requires API keys, budget-capped)
 ```
 
@@ -182,7 +187,7 @@ Then run `/project-release` to create release notes, tag the repo, and publish a
 
 - **Build requirements**: Rust toolchain + MSVC Build Tools (the script offers to install Rust), network access
 - **Two modes**: `lana.exe` (interactive CLI) and `lana.exe --acp` (ACP agent for IDEs)
-- **First run**: 1-5 minutes (extracts embedded Python, installs dependencies from PyPI -- requires network)
+- **First run**: several minutes (extracts embedded Python, installs dependencies from PyPI -- requires network; the time depends on your network and machine)
 - **Interrupted first run**: local cache is broken -- fix with `lana.exe self restore` or delete `%LOCALAPPDATA%\pyapp\data\lana\`
 - **Updates**: replace the `lana.exe` file
 - **Code signing**: set `LANA_SIGN_THUMBPRINT` to an installed certificate thumbprint before running `build.bat`

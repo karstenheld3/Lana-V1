@@ -63,3 +63,27 @@ def test_readme_example_roles_match_default_roles():
   assert block is not None, "README has no JSON example"
   example = json.loads(block.group(1))
   assert example["roles"] == DEFAULT_ROLES, f"README example roles {example['roles']} differ from DEFAULT_ROLES {DEFAULT_ROLES}"
+
+
+# The approval text must state the denylist exception and its scope (safety.classify, NFR-05)
+def test_readme_states_denylist_exception():
+  prose = readme_prose()
+  assert "denylist" in prose, "README does not mention the denylist"
+  assert "every segment" in prose, "README does not state that every segment of a command line is checked"
+  assert "approve all" in prose and "Always allow" in prose, "README does not state that blanket approvals never cover a denylisted command"
+  assert "accidental" in prose, "README does not state the accidental-command scope"
+
+
+# The approval text must state the in-workspace edit rule and its exception (safety.protected_path_verdict)
+def test_readme_states_in_workspace_edit_rule():
+  prose = readme_prose()
+  assert "edits inside the workspace" in prose, "README does not state that in-workspace edits run without a prompt"
+  assert "config and rules" in prose, "README does not state that Lana's config and rules folders always ask"
+
+
+# Resume and long-session text must match the wire replay and name the compaction setting
+def test_readme_states_resume_and_compaction():
+  prose = readme_prose()
+  assert "replays the messages the model received" in prose, "README does not state what a resumed session replays"
+  assert "compaction_threshold_fraction" in prose, "README does not name the compaction threshold setting"
+  assert "without manual intervention" not in prose, "README keeps an unmeasured long-session claim"
