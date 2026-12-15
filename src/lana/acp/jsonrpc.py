@@ -16,6 +16,9 @@ from lana.debuglog import dlog
 
 PARSE_ERROR, INVALID_REQUEST, METHOD_NOT_FOUND, INVALID_PARAMS, INTERNAL_ERROR, REQUEST_CANCELLED = -32700, -32600, -32601, -32602, -32603, -32800
 
+# LANAAUDIT RV-013: how long a response or request waits for queue space before it is dropped with an error
+WRITER_PUT_TIMEOUT_SECONDS = 2.0
+
 
 @dataclass
 class Request:
@@ -82,8 +85,11 @@ class RoundTripCancelled(Exception):
 class StdoutWriter:
   """Dedicated stdout writer thread (BL-01): the event loop enqueues, the thread writes + flushes.
 
-  Bounded queue: on overflow the message is DROPPED with a stderr log - blocking would re-freeze the
-  loop, which is the exact hazard this thread removes. Wire bytes are unchanged on the happy path.
+  Bounded queue: notifications (messages without an `id`) are DROPPED on overflow with a stderr log -
+  blocking the loop for them would re-freeze it, which is the exact hazard this thread removes.
+  Responses and requests carry an `id` and are never dropped silently: they wait up to
+  WRITER_PUT_TIMEOUT_SECONDS for space and log an error naming the method or id when that expires.
+  Wire bytes are unchanged on the happy path.
   """
 
   def __init__(self, sink=None, maxsize: int = 1000):
@@ -105,12 +111,34 @@ class StdoutWriter:
       with contextlib.suppress(Exception):  # a broken stdout pipe must not kill the thread loudly
         self.sink(line)
 
-  def write(self, line: str) -> None:
+  # LANAAUDIT RV-013: a line is droppable only when its JSON carries no `id` (a notification)
+  @staticmethod
+  def parse(line: str) -> Optional[dict]:
     try:
-      self.queue.put_nowait(line)
-    except queue.Full:  # EC: overflow drops with a log line - never blocks the event loop
+      message = json.loads(line)
+    except json.JSONDecodeError:
+      return None
+    return message if isinstance(message, dict) else None
+
+  @staticmethod
+  def describe(message: dict) -> str:
+    if "method" in message: return f"request method={message['method']!r} id={message.get('id')!r}"
+    return f"response id={message.get('id')!r}"
+
+  def write(self, line: str) -> None:
+    message = self.parse(line)
+    if message is None or "id" not in message:  # notification: dropping it cannot strand the client
+      try:
+        self.queue.put_nowait(line)
+      except queue.Full:
+        self.dropped += 1
+        log(f"  WARNING: stdout writer queue full - notification dropped ({self.dropped} total).")
+      return
+    try:
+      self.queue.put(line, timeout=WRITER_PUT_TIMEOUT_SECONDS)  # a response or request must not vanish
+    except queue.Full:
       self.dropped += 1
-      log(f"  WARNING: stdout writer queue full - message dropped ({self.dropped} total).")
+      log(f"  ERROR: stdout writer queue full - {self.describe(message)} dropped after {WRITER_PUT_TIMEOUT_SECONDS:.0f}s ({self.dropped} total).")
 
   def close(self) -> None:
     with contextlib.suppress(queue.Full): self.queue.put_nowait(None)
