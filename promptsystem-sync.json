@@ -1,5 +1,5 @@
 {
-  "last_sync": "2026-12-14T12:18:17Z",
+  "last_sync": "2026-12-15T05:17:02Z",
   "deprecated": [
     "skills/workspace-management/LOCAL_ENVIRONMENTS_REVIEW.md",
     "skills/deep-research",
@@ -23,7 +23,8 @@
         "*"
       ],
       "never_overwrite": [
-        "skills/selftest/*"
+        "skills/selftest/*",
+        "workflows/selftest.md"
       ],
       "exclude": [
         "__pycache__/*",

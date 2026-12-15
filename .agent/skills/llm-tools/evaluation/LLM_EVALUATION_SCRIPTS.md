@@ -2,11 +2,11 @@
 
 Detailed parameters and examples for all scripts.
 
-## call-llm.py - Single LLM Call
+## _scripts/call-llm.py - Single LLM Call
 
 ```powershell
-python call-llm.py --model gpt-4o --input-file photo.jpg --prompt-file prompts/transcribe-page.md
-python call-llm.py --model claude-opus-4-20250514 --input-file doc.md --prompt-file prompts/summarize-text.md
+python _scripts/call-llm.py --model gpt-4o --input-file photo.jpg --prompt-file prompts/transcribe-page.md
+python _scripts/call-llm.py --model claude-opus-4-20250514 --input-file doc.md --prompt-file prompts/summarize-text.md
 ```
 
 **Parameters:**
@@ -23,10 +23,10 @@ python call-llm.py --model claude-opus-4-20250514 --input-file doc.md --prompt-f
 - `--response-format` - Output format: text, json (default: text)
 - `--use-prompt-caching` - Enable prompt caching (see Prompt Caching section)
 
-## call-llm-batch.py - Batch Processing
+## _scripts/call-llm-batch.py - Batch Processing
 
 ```powershell
-python call-llm-batch.py --model gpt-4o --input-folder images/ --output-folder out/ --prompt-file prompts/transcribe-page.md --runs 3 --workers 4
+python _scripts/call-llm-batch.py --model gpt-4o --input-folder images/ --output-folder out/ --prompt-file prompts/transcribe-page.md --runs 3 --workers 4
 ```
 
 **Parameters:**
@@ -53,11 +53,11 @@ python call-llm-batch.py --model gpt-4o --input-folder images/ --output-folder o
 - Token usage tracking per model
 - Cache warm-up: first file processed before parallel workers (Anthropic only)
 
-## find-workers-limit.py - Worker Limit Discovery
+## _scripts/find-workers-limit.py - Worker Limit Discovery
 
 ```powershell
-python find-workers-limit.py --model gpt-5-nano --max-workers 120 --verbose
-python find-workers-limit.py --model claude-4-5-haiku-20251022 --max-workers 60
+python _scripts/find-workers-limit.py --model gpt-5-nano --max-workers 120 --verbose
+python _scripts/find-workers-limit.py --model claude-4-5-haiku-20251022 --max-workers 60
 ```
 
 **Parameters:**
@@ -156,10 +156,10 @@ python compare-transcription-runs.py --files run1/*.md run2/*.md --output-file c
 - Effort level control: temperature, reasoning_effort, output_length
 - Model-aware parameter building (temperature vs reasoning models)
 
-## llm-tools-selftest.py - Self-Test (in `llm-tools/` root)
+## _scripts/llm-tools-selftest.py - Self-Test (in `llm-tools/_scripts/`)
 
 ```powershell
-python ..\llm-tools-selftest.py [--skip-api-calls]
+python ..\_scripts\llm-tools-selftest.py [--skip-api-calls]
 ```
 
 **Tests:**
@@ -195,7 +195,7 @@ $skill = "[AGENT_FOLDER]\skills\llm-tools"
 $eval = "$skill\evaluation"
 
 # 1. Transcribe images
-& $venv "$skill\call-llm-batch.py" --model gpt-4o --input-folder images/ --output-folder transcriptions/ --prompt-file "$eval\prompts\transcribe-page.md" --runs 3
+& $venv "$skill\_scripts\call-llm-batch.py" --model gpt-4o --input-folder images/ --output-folder transcriptions/ --prompt-file "$eval\prompts\transcribe-page.md" --runs 3
 
 # 2. Generate questions from original images
 & $venv "$eval\generate-questions.py" --model claude-opus-4-20250514 --input-folder images/ --output-file questions.json
@@ -228,10 +228,10 @@ Reduce costs and latency for repetitive LLM calls with large prompts.
 
 ```powershell
 # Single call with caching
-python call-llm.py --model claude-sonnet-4-20250514 --prompt-file large_prompt.md --use-prompt-caching
+python _scripts/call-llm.py --model claude-sonnet-4-20250514 --prompt-file large_prompt.md --use-prompt-caching
 
 # Batch with caching (automatic cache warm-up)
-python call-llm-batch.py --model claude-sonnet-4-20250514 --input-folder images/ --output-folder out/ --prompt-file prompts/transcribe.md --use-prompt-caching
+python _scripts/call-llm-batch.py --model claude-sonnet-4-20250514 --input-folder images/ --output-folder out/ --prompt-file prompts/transcribe.md --use-prompt-caching
 ```
 
 **Provider behavior:**

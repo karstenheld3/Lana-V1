@@ -4,7 +4,7 @@ Session testing from **2026-01-22 to 2026-05-22**.
 
 ## Self-Test Passed (18 models)
 
-All passed 15/15 API integration tests via `../llm-tools-selftest.py`:
+All passed 15/15 API integration tests via `../_scripts/llm-tools-selftest.py`:
 
 **OpenAI - Reasoning Models:**
 - `gpt-5.5` (2026-05-22, 1050K context, long-context pricing tier)
@@ -48,7 +48,7 @@ Tested with degradation cases (0%, 25%, 50%, 75%, 98% similarity):
 
 ## Worker Limits (2026-01-26)
 
-Burst capacity tested via `find-workers-limit.py`:
+Burst capacity tested via `_scripts/find-workers-limit.py`:
 
 - **gpt-5-nano**: 120+ workers, ~402K TPM
 - **gpt-5-mini**: 120+ workers, ~164K TPM

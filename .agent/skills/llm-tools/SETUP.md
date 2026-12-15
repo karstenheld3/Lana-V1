@@ -145,10 +145,10 @@ $skill = "[AGENT_FOLDER]\skills\llm-tools"
 $keys = "$toolsDir\.api-keys.txt"
 
 # Single call (shared)
-& "$venvDir\Scripts\python.exe" "$skill\call-llm.py" --model gpt-4o --input-file image.jpg --prompt-file prompt.md --keys-file $keys
+& "$venvDir\Scripts\python.exe" "$skill\_scripts\call-llm.py" --model gpt-4o --input-file image.jpg --prompt-file prompt.md --keys-file $keys
 
 # Batch processing (shared)
-& "$venvDir\Scripts\python.exe" "$skill\call-llm-batch.py" --model claude-opus-4-20250514 --input-folder images/ --output-folder out/ --prompt-file prompt.md --keys-file $keys
+& "$venvDir\Scripts\python.exe" "$skill\_scripts\call-llm-batch.py" --model claude-opus-4-20250514 --input-folder images/ --output-folder out/ --prompt-file prompt.md --keys-file $keys
 
 # Transcription
 & "$venvDir\Scripts\python.exe" "$skill\transcription\transcribe-image-to-markdown.py" --input-file image.png --keys-file $keys
@@ -158,7 +158,7 @@ $keys = "$toolsDir\.api-keys.txt"
 & "$venvDir\Scripts\python.exe" "$skill\computer-use\cli.py" -k $keys "Click the Start button"
 
 # Self-test (no API calls)
-& "$venvDir\Scripts\python.exe" "$skill\llm-tools-selftest.py" --skip-api-calls
+& "$venvDir\Scripts\python.exe" "$skill\_scripts\llm-tools-selftest.py" --skip-api-calls
 ```
 
 ## 8. Final Verification
@@ -237,7 +237,7 @@ Check supported formats in `transcription/TRANSCRIPTION.md`. For audio, ensure f
 
 ### Rate limit exceeded
 
-Wait and retry, or lower `--workers`. Use `find-workers-limit.py` to probe the provider limit.
+Wait and retry, or lower `--workers`. Use `_scripts/find-workers-limit.py` to probe the provider limit.
 
 ## Completion
 

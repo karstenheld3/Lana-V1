@@ -163,4 +163,4 @@ To reinstall after uninstalling:
 
 1. Run SETUP.md again to create virtual environment
 2. Create new .env file with API keys
-3. Test with: `python llm-tools-selftest.py --skip-api-calls`
+3. Test with: `python _scripts/llm-tools-selftest.py --skip-api-calls`
