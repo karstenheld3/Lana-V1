@@ -13,7 +13,7 @@ from lana.events import ApprovalRequired, ErrorEvent, TextDelta, ThinkingDelta, 
 from lana.loader import PromptSystem
 from lana.models import Message, ToolCall
 from lana.providers import get_adapter
-from lana.safety import classify, write_needs_approval
+from lana.safety import classify, matches_denylist, write_needs_approval
 from lana.session import SessionStore
 from lana.tools import ToolContext, ToolError, ToolRegistry
 
@@ -108,7 +108,9 @@ class Agent:
   async def resolve_approval(self, call: ToolCall, args: dict) -> Optional[ApprovalRequired]:
     needs_approval, action, detail = self.approval_needed(call, args)
     if not needs_approval: return None
-    if self._approve_all:  # FR-12: approve-all active for the session - skip the interactive prompt
+    # LANAAUDIT RV-002: approve-all never covers a denylisted command
+    denylisted = call.name == "run_command" and matches_denylist(args.get("CommandLine", ""), self.app.lana.command_denylist)
+    if self._approve_all and not denylisted:  # FR-12: approve-all active for the session - skip the interactive prompt
       dlog("tool", "approval", action=action, dur_ms=0, approved=True)
       return ApprovalRequired(action=action, detail=detail, approved=True)
     waited_at = time.perf_counter()

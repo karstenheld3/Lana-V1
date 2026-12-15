@@ -1,4 +1,5 @@
 """TK-030: TP01 safety scenarios TC-04..05 - denials end-to-end (FR-12, FR-14, IG-03)."""
+from tests.conftest import collect_events
 from tests.harness import assert_no_secret_leak
 from tests.scenario_utils import build_scenario_proc
 from tests.scripted_adapter import write_script
@@ -55,3 +56,27 @@ def test_inside_workspace_write_needs_no_approval(tmp_path):
   assert result.returncode == 0
   assert inside_target.read_text(encoding="utf-8") == "fine"
   assert not [event for event in proc.events() if event.type == "approval_required"]
+
+
+# LANAAUDIT RV-002: approve-all never covers a denylisted command
+def test_approve_all_never_covers_a_denylisted_command(agent_factory):
+  turns = [
+    {"text": "running", "tool_calls": [
+      {"name": "run_command", "args": {"CommandLine": "echo one", "SafeToAutoRun": False}},
+      {"name": "run_command", "args": {"CommandLine": "Remove-Item missing.txt", "SafeToAutoRun": False}},
+      {"name": "run_command", "args": {"CommandLine": "echo two", "SafeToAutoRun": False}},
+    ], "usage": {"input": 500, "output": 20}},
+    {"text": "done", "usage": {"input": 600, "output": 10}},
+  ]
+  callback_calls = []
+
+  def fake_approval(action, detail):
+    callback_calls.append((action, detail))
+    return "all"
+
+  agent = agent_factory(turns, approve_callback=fake_approval)
+  events = collect_events(agent, "run")
+  approvals = [event for event in events if event.type == "approval_required"]
+  assert len(approvals) == 3 and all(event.approved for event in approvals)
+  assert len(callback_calls) == 2, f"the denylisted command must ask again, got {len(callback_calls)} callback calls"
+  assert "Remove-Item" in callback_calls[1][1]
