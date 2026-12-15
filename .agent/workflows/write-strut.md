@@ -15,6 +15,7 @@ Create or insert a STRUT plan (Structured Thinking notation) into any document.
 
 - Final message starts with `Deliverables`: clickable workspace-relative paths (backticked, forward slashes) of main output files + short purpose (`agent-behavior.md` Deliverables first)
 - Run `/verify` to validate STRUT structure
+- STRUT executed by multiple prompt sequences: isolate each sequence (own `S[NN]_[Topic]/` folder, own artifacts, own cards); above 20 implementation prompts in total, plan independent work streams of max 10 implementation prompts each (default, [ACTOR] may override) in `Concurrent:` blocks for parallel execution (`STRUT_TEMPLATE.md` section "STRUTs for Multiple Prompt Sequences")
 - **NEVER modify tracking documents** (PROGRESS.md, PROBLEMS.md, NOTES.md, FAILS.md). Write-* workflows create NEW files only. Tracking docs are session state, not agent operation artifacts.
 - Pre-Write Privacy Gate (`file-and-data-conventions.md`): General-purpose documents → all content generic. ILLUSTRATIVE content in any file → examples generic. Assess context BEFORE writing.
 

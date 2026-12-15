@@ -31,6 +31,8 @@ Create `_PROMPTS_[NN]-[Topic].md` files containing an ordered list of prompts. E
 - Heading recommendation (PRMT-FT-07): use `## Prompt N - [title]` before each prompt. If headings are used, ALL prompts MUST have headings
 - Prompt Marker (PRMT-FT-10): all prompt sequences MUST include a file identifier prefix `[NN]-[Topic] [ NN / NN ]` as first line inside each prompt's fence, where `[NN]-[Topic]` is derived from the filename `_PROMPTS_[NN]-[Topic].md`. Not in the heading. When using a planning document (PRMT-SC-06), marker includes plan summary: `[NN]-[Topic] [ NN / NN ] - [plan step ID] [brief summary]`
 - At least one prompt per file
+- **Sequence Overview** (PRMT-OV-01..03): `## Sequence Overview` between frontmatter and first prompt, 10 list items (Why, Goal, Why it works, Expects, Needs, Assumes, Writes, Done check, Collection, Run mode); Done check machine-checkable; single file: `Collection: none`, `Run mode: Single`
+- **Collections** (PRMT-CL-01..04): more than one file written to run together → the suffix looks backward: each filename after the first ends with `-Sequential` (starts after all earlier files finished) or `-Parallel` (starts together with the file before it); the first file NEVER has a suffix (`Run mode: First`, PRMT-CL-04); last file `-Sequential`; single file: no suffix. Isolation by default: own working folder `S[NN]_[Topic]/`, own cards, own artifacts (PRMT-CL-02). Above 20 implementation prompts in total: independent work streams as `-Parallel` files. Commits only in `-Sequential` files: first prompt `start --commit-paths` only if the previous run wave has `-Parallel` files (their `Writes`), last prompt `end --paths` (own `Writes`); no other `--paths`; calls with commit paths pass `--repo [REPO_ROOT]`
 - **NEVER modify tracking documents** (PROGRESS.md, PROBLEMS.md, NOTES.md, FAILS.md). Write-* workflows create NEW files only.
 - Pre-Write Privacy Gate (`file-and-data-conventions.md`): General-purpose documents → all content generic. ILLUSTRATIVE content → examples generic.
 - **Rule precedence**: PRMT-CT-04 (objectives not steps) overrides PRMT-CT-05 (precision). See PRMT-CT-04 for details.
@@ -41,7 +43,7 @@ Create `_PROMPTS_[NN]-[Topic].md` files containing an ordered list of prompts. E
 - **Session Anchor** (PRMT-SC-08): Every prompt must declare absolute session folder and working folder after the Prompt Marker. The file-scope rule lives in `__CARD_00-Rules.md` section "Standing constraints" and is referenced with the standing-constraints line. `/write-prompts` resolves both paths from the current session context at write time.
 - **Self-contained prompts** (PRMT-SC-01): Every prompt must start with a context-loading directive, "treat earlier conversation as compacted" statement, and step identifier. No prompt may reference "the previous step" without naming where output lives in a file (PRMT-SC-02).
 - **Idempotency constraints** (PRMT-SC-03): The idempotency rule lives in `__CARD_00-Rules.md` section "Standing constraints". Implementation prompts reference it with the standing-constraints line.
-- **Chain length limit** (PRMT-SC-04): Max 10 implementation prompts per file (verification checkpoints do not count). Longer sequences continue in the next numbered prompts file.
+- **Chain length limit** (PRMT-SC-04): Default max 10 implementation prompts per file (verification checkpoints do not count); [ACTOR] may set another limit. Longer sequences continue in the next numbered prompts file.
 - **Effort-based partitioning** (PRMT-SC-05): Frontmatter must specify `effort` level. Prompt count must match effort budget (low effort = more tightly scoped prompts, high effort = fewer broader prompts). Take `context_window_size`, supported effort levels, Generation, Items, and Notes (scope guard) from `MODEL_INVENTORY.md`. See `PROMPTS_GUIDES.md` Sections 1c and 1g.
 - **Planning document anchor** (PRMT-SC-06): Prompt sequences from planning documents (TASKS, STRUT) must reference the document by filename and step ID. See `PROMPTS_GUIDES.md` Section 1d.
 - **Load-based workflow partitioning** (PRMT-SC-07): Prompts invoking workflows must group invocations by assessed load against the run budget. See `PROMPTS_GUIDES.md` Section 1f for the assessment procedure.
@@ -111,6 +113,8 @@ Then scan `[AGENT_FOLDER]/workflows/` frontmatters (the `description` field) to 
 - `[Topic]` = `[DomainShort]-[Purpose]` where DomainShort is 2-8 CamelCase chars abbreviated from the STRUT topic or approach name (PRMT-NM-04), and Purpose is a short CamelCase description of what the prompts do (max 20 chars). Total topic under 30 chars. [NN]-[Topic] must be unique across all _PROMPTS_*.md files in the session
 - Location: `_agentwork/` of the current working folder (session root, `T##_*`, `S##_*`, or run folder; `[WORKSPACE_FOLDER]/_agentwork/` in PROJECT-MODE) per `file-and-data-conventions.md` File Placement, or a user-specified path. Exception: reusable `_PROMPTS_*_TEMPLATE.md` files are deliverables and stay beside the documents they serve
 - Examples: `_PROMPTS_01-WlSeg-Preflight.md`, `_PROMPTS_05-WlSeg-S1-Inheritors.md`, `_PROMPTS_01-Mmnts-Preflight.md`
+- Collection (two or more files written in one invocation to run together): append the run-mode suffix per `PROMPTS_GUIDES.md` Section 1h: `_PROMPTS_01-WlSeg-Preflight.md` (first file: no suffix, PRMT-CL-04), `_PROMPTS_02-WlSeg-S1-Inheritors-Sequential.md`, `_PROMPTS_03-WlSeg-S2-Owners-Parallel.md`, `_PROMPTS_04-WlSeg-Verify-Sequential.md`. Default `-Sequential`; `-Parallel` only when the run wave's `Writes` are disjoint (PRMT-CL-02)
+- After the prompts are written: fill the `## Sequence Overview` (PRMT-OV-01); in collections set `Collection` and `Run mode` to match the filename (PRMT-OV-03)
 
 ## Step 3: Select Fence Length Per Prompt
 
@@ -132,6 +136,19 @@ context_window_size: 200k
 effort: high
 prompt_system: IPPS
 ---
+
+## Sequence Overview
+
+- **Why**: [problem solved]
+- **Goal**: [finished state]
+- **Why it works**: [mechanism or evidence]
+- **Expects**: [state before prompt 1]
+- **Needs**: [files, tools, keys, model, cost]
+- **Assumes**: [unverified premises]
+- **Writes**: [changed paths]
+- **Done check**: [machine-checkable test]
+- **Collection**: none
+- **Run mode**: Single
 
 ## Prompt 1 - Setup
 
@@ -329,6 +346,7 @@ End: Run `prompt-protocol.py end --session [ABSOLUTE_SESSION_FOLDER_PATH] --work
 9. Prompts execute in file order
 10. Execution Frontmatter is required for multi-prompt files (PRMT-SC-05); omit only for single-prompt, model-agnostic files
 11. Verification prompts (PRMT-SQ-04): checkpoint after every checkpoint interval from the Items value (Items 8: 3, Items 6: 2, Items 5 or less: 1) plus a final checkpoint per file. Use heading `## Verification Checkpoint N`. Verification prompts do NOT count toward the 10 implementation prompts per file (PRMT-SC-04)
+12. Sequence Overview (PRMT-OV-01): `## Sequence Overview` with 10 list items after the frontmatter, before the first prompt; plain Markdown (PRMT-FT-04 exception)
 
 ## Step 4a: Insert Verification Checkpoints
 
@@ -384,7 +402,9 @@ Check output against all PRMT-* rules in `PROMPTS_RULES.md`:
 - [ ] Standing Constraints (ST): PRMT-ST-02 (two inline lines in every implementation prompt)
 - [ ] Hang Safety (HS): PRMT-HS-01 through PRMT-HS-11 (rules live in card 00)
 - [ ] Robustness (RB): PRMT-RB-01 through PRMT-RB-08 (findings card designated in card 00, start/end protocol calls in every implementation prompt, glitches filed before `end`, entry format, card system integration, PROBLEMS.md distinction, Fails card used by `start`)
-- [ ] Naming (NM): PRMT-NM-01 (filename pattern `_PROMPTS_[NN]-[Topic].md`), PRMT-NM-02 (Topic describes purpose), PRMT-NM-03 ([NN] zero-padded sequence number), PRMT-NM-04 (Topic contains domain prefix ensuring [NN]-[Topic] uniqueness across session; topic under 30 chars)
+- [ ] Overview (OV): PRMT-OV-01 (Sequence Overview, 10 fields), PRMT-OV-02 (machine-checkable Done check), PRMT-OV-03 (Collection and Run mode match filename)
+- [ ] Collection (CL): PRMT-CL-01 (run-mode suffix on every file after the first, last file `-Sequential`), PRMT-CL-04 (first file without suffix, `Run mode: First`), PRMT-CL-02 (isolation: own working folder, cards, artifacts; disjoint `Writes` per run wave), PRMT-CL-03 (collective commits in `-Sequential` files only; start commit only after `-Parallel` files)
+- [ ] Naming (NM): PRMT-NM-01 (filename pattern `_PROMPTS_[NN]-[Topic].md`, collection suffix), PRMT-NM-02 (Topic describes purpose), PRMT-NM-03 ([NN] zero-padded sequence number), PRMT-NM-04 (Topic contains domain prefix ensuring [NN]-[Topic] uniqueness across session; topic under 30 chars)
 
 ### Step 5b: Workflow Call Formatting Pass
 
@@ -512,7 +532,8 @@ Validated `_PROMPTS_[NN]-[Topic]-[Instance].md` file with all placeholders resol
 
 ## Quality Gate
 
-- [ ] All PRMT-* rules pass (FT-01 through FT-10, ST, SQ, CT-01 through CT-14, SC, EX-01 through EX-03, HS-01 through HS-10, RB, NM-01 through NM-04)
+- [ ] All PRMT-* rules pass (FT-01 through FT-10, OV-01 through OV-03, CL-01 through CL-04, ST, SQ, CT-01 through CT-14, SC, EX-01 through EX-03, HS-01 through HS-10, RB, NM-01 through NM-04)
+- [ ] Sequence Overview with 10 fields before the first prompt (PRMT-OV-01); collection files carry `-Sequential` / `-Parallel` and commit collectively (PRMT-CL-01, PRMT-CL-03)
 - [ ] Filename includes zero-padded sequence number `_PROMPTS_[NN]-[Topic].md` (PRMT-NM-03); [Topic] contains domain prefix ensuring [NN]-[Topic] uniqueness across session (PRMT-NM-04)
 - [ ] Workflow call formatting: no execution verb + backticks combinations remain (PRMT-CT-08)
 - [ ] Session anchor in every prompt (PRMT-SC-08): absolute session folder and working folder after Prompt Marker; working-folder constraint in implementation prompts

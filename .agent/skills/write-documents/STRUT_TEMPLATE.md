@@ -145,6 +145,36 @@ Use `← Px-Sy` suffix for explicit dependencies within or after Concurrent bloc
 5. S6 starts when S4 AND S5 complete
 6. S7 starts when S6 completes (default sequential)
 
+## STRUTs for Multiple Prompt Sequences
+
+When a STRUT is executed by more than one prompts file (a collection, `PROMPTS_RULES.md` PRMT-CL-01), these defaults apply unless [ACTOR] says otherwise:
+
+1. **Isolation of phases, steps, and tasks**: each prompt sequence gets an isolated scope so sequences do not interfere with each other (PRMT-CL-02)
+   - Own working folder: session subfolder `S[NN]_[Topic]/` per prompt sequence, `[NN]` = number of its prompts file
+   - Own artifacts: outputs only inside the own working folder or in paths no other sequence writes
+   - Own cards: findings and Fails card per sequence topic
+   - Cross-sequence input only as read-only output of a finished sequence, named by path
+2. **Parallel execution for larger work**: above 20 implementation prompts in total, cut phases into independent work streams (chains of prompts that read no output of each other) of max 10 implementation prompts each (PRMT-SC-04 default; [ACTOR] may set another limit) and place independent streams in one `Concurrent:` block
+   - One prompt sequence per work stream; one STRUT step range per sequence
+   - `Concurrent:` block = one run wave: first sequence `-Sequential` (no suffix if it is the first file of the collection, PRMT-CL-04), the others `-Parallel`
+   - First step after the block (barrier) = next `-Sequential` sequence; it commits the `-Parallel` output (PRMT-CL-03)
+
+Example (32 implementation prompts, 3 independent services):
+
+```
+[ ] P2 [IMPLEMENT]: Build services
+├─ Strategy: 3 isolated work streams, max 10 implementation prompts each, run in parallel
+├─ Concurrent: Services share no files; each sequence works in its own S## folder
+│   ├─ [ ] P2-S1 [IMPLEMENT](auth service)       → _PROMPTS_02-Svc-Auth-Sequential.md, S02_SvcAuth/
+│   ├─ [ ] P2-S2 [IMPLEMENT](billing service)    → _PROMPTS_03-Svc-Billing-Parallel.md, S03_SvcBilling/
+│   └─ [ ] P2-S3 [IMPLEMENT](reporting service)  → _PROMPTS_04-Svc-Reports-Parallel.md, S04_SvcReports/
+├─ [ ] P2-S4 [VERIFY](integration)               → _PROMPTS_05-Svc-Verify-Sequential.md, S05_SvcVerify/
+├─ Deliverables:
+│   └─ [ ] P2-D1: 3 services implemented and committed
+└─> Transitions:
+    - P2-D1 checked → [END]
+```
+
 ## Example: Simple Hotfix
 
 ```

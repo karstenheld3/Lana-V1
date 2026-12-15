@@ -1,5 +1,5 @@
 <!-- PROMPTS TEMPLATE
-Filename: _PROMPTS_[NN]-[Topic].md
+Filename: _PROMPTS_[NN]-[Topic].md (single file) or _PROMPTS_[NN]-[Topic]-Sequential.md / _PROMPTS_[NN]-[Topic]-Parallel.md (collection files after the first, PRMT-CL-01; the first file has no suffix, PRMT-CL-04)
 Location: session folder (default), workspace root, or user-specified path
 Topic: [DomainShort]-[Purpose] where DomainShort is 2-8 CamelCase chars from STRUT/approach name, Purpose is short CamelCase description (PRMT-NM-04). Total under 30 chars. [NN]-[Topic] must be unique across session.
 
@@ -21,6 +21,21 @@ context_window_size: [e.g., 200k, 128k, 1M]
 effort: [low | medium | high | extra-high | max]
 prompt_system: [e.g., IPPS]
 ---
+
+<!-- Sequence Overview (PRMT-OV-01): plain Markdown, all 10 fields, `none` when empty. Single file: Collection none, Run mode Single.
+Collection file: own working folder S##_[Topic]/ (PRMT-CL-02); commits only collectively in -Sequential files (PRMT-CL-03). -->
+## Sequence Overview
+
+- **Why**: [problem the sequence solves, observable today]
+- **Goal**: [what exists or is true after the last prompt]
+- **Why it works**: [mechanism or evidence that makes the prompts reach the Goal]
+- **Expects**: [state required before prompt 1: files, done steps, earlier collection files finished]
+- **Needs**: [files, tools, API keys, intended_model, estimated cost]
+- **Assumes**: [unverified premises; each names the prompt that fails if false]
+- **Writes**: [files and folders created or changed]
+- **Done check**: [machine-checkable test proving the sequence already ran]
+- **Collection**: [COLLECTION] [ NN / NN ] - [planning document] | none
+- **Run mode**: First | Sequential | Parallel | Single
 
 <!-- Budget (PROMPTS_GUIDES.md Section 1g): model row [row], depth [D n], effort [level], effective rung [D n], explicitness [keystroke | step | outcome | goal], Items [N], task [N] HWH (Human Work Hours), [N] implementation prompts, estimated cost $[N] -->
 
@@ -110,6 +125,19 @@ context_window_size: 1M
 effort: high
 prompt_system: IPPS
 ---
+
+## Sequence Overview
+
+- **Why**: The authentication module has unreviewed security weaknesses; no findings list exists
+- **Goal**: `_INFO_SecurityAnalysis.md` lists findings with severity; the highest-severity finding is fixed and `pnpm test:auth` passes
+- **Why it works**: A read-only analysis prompt fixes the target before any edit; `pnpm test:auth` proves the fix
+- **Expects**: `__STRUT_SecurityFix.md` exists with steps P1-S1 and P2-S1 open
+- **Needs**: `src/auth/`, `pnpm`, `intended_model` claude-sonnet-5, about $3.60
+- **Assumes**: `pnpm test:auth` covers token validation (prompt 2 cannot prove the fix otherwise)
+- **Writes**: `_INFO_SecurityAnalysis.md`, `src/auth/issuer.ts`
+- **Done check**: `__STRUT_SecurityFix.md` steps P1-S1 and P2-S1 are `[x]`
+- **Collection**: none
+- **Run mode**: Single
 
 <!-- Budget (PROMPTS_GUIDES.md Section 1g): model row claude-sonnet-5, generation G08, effort high, effective rung G08, explicitness outcome, Items 6, task 1.0 HWH, 2 implementation prompts, estimated cost $3.60 -->
 

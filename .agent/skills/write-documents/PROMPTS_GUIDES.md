@@ -63,7 +63,7 @@ Good prompt sequences are anchored by a persisted planning document. The prompts
 
 Error rates compound only across unchecked steps. The common estimate "5% per-step error = 26% end-to-end failure at 6 steps" assumes every glitch propagates to all later steps. Verification checkpoints (Section 3a) find and fix glitches before later prompts build on them. Chain reliability therefore depends on per-prompt load (Sections 1f, 1g) and checkpoint interval, not on chain length. A model that is not overloaded and has high instruction following completes long chains; occasional glitches are caught by the next checkpoint.
 
-Limit: max 10 implementation prompts per prompts file (PRMT-SC-04). Verification checkpoints do not count. For more than 10 implementation prompts, continue in the next file of the same sequence (`_PROMPTS_[NN+1]-[Topic].md`, PRMT-NM-03). Each file ends with its final checkpoint and a commit; the next file starts with its own self-contained opening. The limit keeps files reviewable and limits a restart to one file. It is not an error-rate limit.
+Limit: max 10 implementation prompts per prompts file (PRMT-SC-04). Verification checkpoints do not count. For more than 10 implementation prompts, continue in the next file of the same sequence (`_PROMPTS_[NN+1]-[Topic]-Sequential.md`, PRMT-NM-03); the files form a collection (Section 1h). Each file ends with its final checkpoint and the collective commit of PRMT-CL-03; the next file starts with its own self-contained opening. The limit keeps files reviewable and limits a restart to one file. It is not an error-rate limit.
 
 Common mistake: splitting a sequence into many short files to satisfy a fixed step limit. Every file adds context loading, a self-contained opening, and a final checkpoint. Fill a file up to 10 implementation prompts before starting the next file.
 
@@ -126,6 +126,41 @@ Which limit drives the count depends on the model. Example with task 3 HWH, 18 o
 - `glm-5.2` (`G06`, step-level, Items 5, 2 files, scope guard strict): expanded 18 * 2.5 = 45; `max(9, 4, 3)` = 9 prompts, checkpoint after every prompt, strict scope guard, about $18. Explicitness drives the count
 
 Common mistake: sizing by effort level alone. Two models at the same effort can sit four rungs apart and need prompts of a different explicitness level.
+
+## 1h. Sequence Overview and Collections
+
+**Sequence Overview** (PRMT-OV-01): write it last, after the prompts exist, so every field states what the prompts actually do. Each field answers one question a user or agent asks before running the file:
+- Why and Goal: is this the file I need?
+- Why it works: why should these prompts reach the Goal? Name the mechanism or evidence (existing pattern in the code, proven tool, prior run, test that confirms it); "the agent will figure it out" is no answer
+- Expects and Needs: can I run it now?
+- Assumes: what could make it fail although everything is in place?
+- Writes: what will change, and can another file run at the same time?
+- Done check: has it already run? Prefer a planning-document checkbox of the last step plus one output artifact; a check that needs judgement ("module works") is not a Done check (PRMT-OV-02)
+
+**Collection** = two or more prompts files written to run together (chain longer than the prompt limit of PRMT-SC-04, or independent work streams). Every collection file after the first carries a run-mode suffix (PRMT-CL-01):
+- `-Sequential`: starts after every earlier file has finished
+- `-Parallel`: starts together with the file directly before it
+
+**The suffix looks backward** (PRMT-CL-04): it describes the file's relation to the files before it, never to the files after it. The first file has nothing before it, so it never carries a suffix (`Run mode: First`). A file 01 without suffix followed by suffixed files makes the reading direction obvious: `02-...-Parallel` means "02 runs in parallel with 01", not "01 runs in parallel with 02".
+
+Run wave = the first file or one `-Sequential` file, plus the `-Parallel` files after it. Example: `01-...`, `02-...-Sequential`, `03-...-Parallel`, `04-...-Sequential` = waves {01}, {02, 03}, {04}; `01-...`, `02-...-Parallel`, `03-...-Sequential` = waves {01, 02}, {03}.
+
+Defaults for collections (planning them in a STRUT: `STRUT_TEMPLATE.md` section "STRUTs for Multiple Prompt Sequences"):
+1. Isolation (PRMT-CL-02): each file gets its own working folder `S[NN]_[Topic]/` (`[NN]` = prompts file number), own cards, own artifacts, and a scope that no other file writes. Isolation costs little and keeps every run wave parallelizable later. Shared tracking files (STRUT, `PROGRESS.md`) stay shared; `prompt-protocol.py end` serializes their writes with a lock file
+2. Parallel execution for larger work: above 20 implementation prompts in total, cut the work (work stream = chain of prompts that read each other's output; independent = neither reads the other's output) into independent work streams of at most 10 implementation prompts each (PRMT-SC-04 default; [ACTOR] may set another limit) and run independent streams as `-Parallel` files of one run wave
+
+Choosing the suffix:
+1. `-Sequential` when the file reads output of the file before it. A chain split by the prompt limit inside one work stream is always `-Sequential`
+2. `-Parallel` only when the file reads no output of its run wave and the `Writes` fields of the run wave do not overlap (PRMT-CL-02). Give each file of the run wave its own card topic
+3. First file: no suffix (PRMT-CL-04); last file: `-Sequential`
+4. Count the executor's concurrency: Cascade runs max 4 terminals (`devin-cascade.md` Terminal Limits); a run wave of more than 4 files queues terminal commands
+
+**Collective commits** (PRMT-CL-03): files of one run wave run at the same time, so per-prompt commits would collide in the git index. In a collection:
+- No `end` call carries `--paths`, except the last prompt of each `-Sequential` file (commits the file's own `Writes`)
+- The first prompt of a `-Sequential` file calls `start --commit-paths` only if the previous run wave contains `-Parallel` files; the paths are the union of the `Writes` of those `-Parallel` files; `start` emits `GUARD: collect_commit` and commits only paths with changes
+- `-Parallel` files never commit; the next `-Sequential` file collects their output. This is why the last file is `-Sequential`
+- Commit paths are relative to the git repository root; every call with commit paths passes `--repo [REPO_ROOT]`, because each file has a different working folder
+- A `collect_commit` or `commit_created` FAIL caused by `index.lock` (a git command of another file was running): run the same call once more; both calls are idempotent
 
 ## 2. Decide Decomposition
 
@@ -541,7 +576,7 @@ Read `__CARD_00-Rules.md`...
 
 ### 11.2 Format Rules
 
-- The marker prefix is the file identifier `[NN]-[Topic]` from the filename `_PROMPTS_[NN]-[Topic].md`, used verbatim — do not abbreviate, rephrase, or replace with a topic label
+- The marker prefix is the file identifier `[NN]-[Topic]` from the filename `_PROMPTS_[NN]-[Topic].md`, without a run-mode suffix (`-Sequential`, `-Parallel`), used verbatim — do not abbreviate, rephrase, or replace with a topic label
 - Zero-padded to match the width of the total count (5 prompts → 2 digits, 12 prompts → 2 digits)
 - Total count is the number of prompts in the file (implementation prompts plus verification checkpoints), not STRUT steps
 - For sequences continued across files (PRMT-SC-04): total count is the number of prompts in the current file
@@ -583,6 +618,9 @@ Before considering the prompts file complete:
 - [ ] Workflow execution vs reference distinction: execution verb (run, use, execute, call, invoke, perform, apply, do) + workflow name = execution on standalone line without backticks, arguments on following line (PRMT-CT-08); no execution verb + workflow name = reference in backticks (PRMT-CT-10)
 - [ ] `prompt_system` frontmatter empty/omitted if user requested independence (PRMT-FT-09)
 - [ ] First non-empty line is optional frontmatter (PRMT-FT-08), Commentary, or opening fence (no other frontmatter)
+- [ ] `## Sequence Overview` before the first prompt with all 10 fields; Done check machine-checkable (PRMT-OV-01, PRMT-OV-02)
+- [ ] Collection files: first file without suffix and `Run mode: First` (PRMT-CL-04), every later file with run-mode suffix, last file `-Sequential`, `Collection` and `Run mode` match the filename (PRMT-CL-01, PRMT-OV-03); single file: no suffix, `none` and `Single`; each collection file has its own working folder (PRMT-CL-02)
+- [ ] `-Parallel` files: `Writes` disjoint within the run wave (PRMT-CL-02); commits only in `-Sequential` files: at start (`--commit-paths`) only after a run wave with `-Parallel` files, and at end (PRMT-CL-03)
 - [ ] Each prompt has a clear objective (verifiable from artifact per PRMT-ST-01)
 - [ ] Implementation prompts have constraints and verification criteria
 - [ ] Prompts mix reasoning modes (research + implement) only when the combined load fits one run budget (Sections 1f, 1g)

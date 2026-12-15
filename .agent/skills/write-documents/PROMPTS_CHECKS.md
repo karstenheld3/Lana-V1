@@ -31,6 +31,8 @@ Quality Improvement (QI)
 - PRMT-QI-14: Does card 00 include the file-scope constraint and does every prompt declare session/working folder?
 - PRMT-QI-15: Does the final prompt require a clickable summary artifact list with heading, what was done / file contents, and clickable links with descriptions?
 - PRMT-QI-16: Is the fixed overhead per implementation prompt 4 tool calls or less (2 protocol calls, 0-1 findings edit, card read)?
+- PRMT-QI-17: Does the Sequence Overview let a reader decide, without opening the prompts, whether to run the file and whether it already ran?
+- PRMT-QI-18: Do the run-mode suffixes and commits of a collection allow the run waves to execute without collisions?
 
 ## Process Discipline (PD)
 
@@ -193,4 +195,20 @@ Quality Improvement (QI)
 - Failure indicator: more than 4 fixed-overhead calls per prompt; redundant card reads or multiple protocol start/end pairs
 - Improvement tip: Use exactly one `start` and one `end` call per prompt; read card 00 once; let `start` output carry findings titles instead of loading the findings card separately
 - References: IPPSWFLW-NFR-01, PRMT-SC-03, PRMT-RB-03
+
+### PRMT-QI-17: Sequence Overview Quality
+
+- Question: Does the Sequence Overview let a reader decide, without opening the prompts, whether to run the file and whether it already ran?
+- Evidence: `## Sequence Overview` before the first fence with the 10 list items in order; `Writes` matches the paths in the `end --paths` and `--commit-paths` values; Done check names a checkbox, file content, test command, or commit
+- Failure indicator: field missing or empty instead of `none`; Done check needs judgement ("works correctly"); `Why it works` restates the Goal instead of naming a mechanism or evidence; `Writes` omits a path a prompt changes; `Expects` does not name the earlier collection files whose output the file reads
+- Improvement tip: Write the overview after the prompts; derive `Writes` from the prompts' changed paths and the Done check from the last step's checkbox plus one output artifact
+- References: PRMT-OV-01, PRMT-OV-02, PRMT-OV-03
+
+### PRMT-QI-18: Collection Run-Wave Quality
+
+- Question: Do the run-mode suffixes and commits of a collection allow the run waves to execute without collisions?
+- Evidence: list collection files with suffixes; group into run waves (the first file or one `-Sequential` file, plus following `-Parallel` files); compare `Writes` within each run wave; scan `start`/`end` calls for `--commit-paths` and `--paths`
+- Failure indicator: collection file after the first without suffix; first file with a suffix or without `Run mode: First` (PRMT-CL-04); last file `-Parallel`; overlapping `Writes` in one run wave; `-Parallel` file reads output of its own run wave; `end --paths` in a `-Parallel` file or in a non-last prompt; `-Sequential` file after a run wave with `-Parallel` files without `--commit-paths` in its first prompt; `--commit-paths` after a run wave without `-Parallel` files; two collection files share a working folder without a reason in `Assumes`; more than 20 implementation prompts in one work stream although independent streams exist
+- Improvement tip: Give each file its own working folder; use `-Parallel` for independent work streams with disjoint `Writes`; let each `-Sequential` file collect the `-Parallel` files of the previous run wave at start (only if there are any) and commit its own `Writes` at end
+- References: PRMT-CL-01, PRMT-CL-02, PRMT-CL-03, PRMT-CL-04
 

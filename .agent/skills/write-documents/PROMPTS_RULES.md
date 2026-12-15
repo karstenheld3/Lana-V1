@@ -10,13 +10,24 @@ Format (FT)
 - PRMT-FT-01: First fence must appear before any non-commentary content (optional frontmatter per PRMT-FT-08)
 - PRMT-FT-02: Fence length 3-9 backticks, outer exceeds deepest inner
 - PRMT-FT-03: Separator `---` between every pair of consecutive prompts
-- PRMT-FT-04: Commentary between prompts and before first prompt; notes MUST be in HTML comments; density limits apply
+- PRMT-FT-04: Commentary between prompts and before first prompt; notes MUST be in HTML comments; density limits apply; exception: Sequence Overview (PRMT-OV-01)
 - PRMT-FT-05: At least one prompt per file
 - PRMT-FT-06: No content outside fences intended for the model
 - PRMT-FT-07: Heading consistency - headings recommended (SHOULD); if used, all prompts MUST have headings
 - PRMT-FT-08: Optional execution frontmatter - YAML block at file start with execution hints
 - PRMT-FT-09: prompt_system frontmatter empty when user requests workflow independence
-- PRMT-FT-10: Prompt Marker with file ID inside fence in all sequences; with plan summary when using planning document
+- PRMT-FT-10: Prompt Marker with file ID inside fence in all sequences; with plan summary when using planning document; file ID excludes the run-mode suffix
+
+Overview (OV)
+- PRMT-OV-01: Sequence Overview section with 10 labelled fields between frontmatter and first prompt
+- PRMT-OV-02: Done check is machine-checkable and proves the sequence already ran
+- PRMT-OV-03: Collection and Run mode fields match the filename
+
+Collection (CL)
+- PRMT-CL-01: Files of a collection after the first carry a run-mode suffix `-Sequential` or `-Parallel`; single files carry none
+- PRMT-CL-02: Collection files are isolated by default (own working folder, own cards, own artifacts); a `-Parallel` file writes nothing its run wave writes or reads
+- PRMT-CL-03: Collection files commit only collectively, in `-Sequential` files: at start only if `-Parallel` files of the previous run wave left changes, and at end
+- PRMT-CL-04: The first file of a collection never carries a suffix; suffixes look backward
 
 Structure (ST)
 - PRMT-ST-01: Every prompt has an identifiable objective
@@ -52,10 +63,10 @@ Self-Contained (SC)
 - PRMT-SC-01: Self-contained opening — context-loading directive, "treat earlier conversation as compacted", step identifier
 - PRMT-SC-02: No conversation dependency — no "the previous step" or "as discussed above" without naming where output lives in a file
 - PRMT-SC-03: Each implementation prompt starts with `prompt-protocol.py start` and ends with `prompt-protocol.py end` (two calls)
-- PRMT-SC-04: Chain length limit — max 10 implementation prompts per file (verification checkpoints do not count); longer sequences continue in the next numbered prompts file
+- PRMT-SC-04: Chain length limit — default max 10 implementation prompts per file (verification checkpoints do not count), [ACTOR] may set another limit; longer sequences continue in the next numbered prompts file
 - PRMT-SC-05: Prompt file name uses the topic and a 2-digit sequence number; card 00 is `__CARD_00-Rules.md`
 - PRMT-SC-06: Planning document reference — prompt sequences from planning documents must reference the document by filename and step ID
-- PRMT-SC-07: `start` guards: session anchor, step open, prior artifacts; `end` guards: step marked, progress appended, commit created
+- PRMT-SC-07: `start` guards: session anchor, step open, prior artifacts, collect commit (only with `--commit-paths`, PRMT-CL-03); `end` guards: step marked, progress appended, commit created
 - PRMT-SC-08: `start` outputs DATA findings and never_again lines; `end` outputs DATA unrelated_changes
 
 Execution (EX)
@@ -87,14 +98,14 @@ Robustness (RB)
 - PRMT-RB-08: Fails card designated; exactly one runtime-check line per implementation prompt
 
 Naming (NM)
-- PRMT-NM-01: Filename follows `_PROMPTS_[NN]-[Topic].md` pattern
+- PRMT-NM-01: Filename follows `_PROMPTS_[NN]-[Topic].md` pattern; collection files append `-Sequential` or `-Parallel` (PRMT-CL-01)
 - PRMT-NM-02: Topic is CamelCase description of purpose
 - PRMT-NM-03: [NN] is zero-padded sequence number starting at 01, enforcing execution order across multiple files
 - PRMT-NM-04: Topic contains domain prefix ensuring [NN]-[Topic] uniqueness across session; topic under 30 chars
 
 ## PRMT-FT-01: Leading Fence Required
 
-The first Opening Fence must appear before any non-Commentary content. Commentary (headings, notes) is allowed before the first prompt. Optional Execution Frontmatter (per PRMT-FT-08) may appear before Commentary. No other YAML frontmatter.
+The first Opening Fence must appear before any non-Commentary content. Commentary (headings, notes, the Sequence Overview per PRMT-OV-01) is allowed before the first prompt. Optional Execution Frontmatter (per PRMT-FT-08) may appear before Commentary. No other YAML frontmatter.
 
 **BAD** (non-execution YAML frontmatter):
 ```markdown
@@ -196,6 +207,7 @@ Commentary (headings, notes, explanations) is allowed between prompts and before
 **Density rule:**
 - **Final output files** (`_PROMPTS_[NN]-[Topic].md`): heading + max 1 sentence in one HTML comment per prompt
 - **Template files** (`_PROMPTS_[Topic]_TEMPLATE.md`): no limit (authoring instructions need detail)
+- **Exception**: the `## Sequence Overview` section (PRMT-OV-01) is plain Markdown, not an HTML comment, and has no density limit; it stays outside every fence, so it is never sent to the model
 
 **BAD** (verbose prose commentary in final file, not in HTML comments):
 `````markdown
@@ -328,6 +340,141 @@ Add JWT authentication to the Express API.
 `````
 
 This is a MUST rule for consistency: if any prompt has a heading, all must have headings. Using headings at all is a SHOULD recommendation.
+
+## PRMT-OV-01: Sequence Overview Section
+
+Every prompts file has a `## Sequence Overview` section after the optional frontmatter and before the first prompt. It tells users and agents why the file exists, what it needs, and how to see whether it already ran. It is plain Markdown (PRMT-FT-04 exception), outside every fence, never sent to the model.
+
+Fields, in this order, each a list item `- **[Label]**: [value]`; every field is present (no field omitted, `none` when empty):
+- **Why**: problem the sequence solves, observable today
+- **Goal**: what exists or is true after the last prompt
+- **Why it works**: mechanism or evidence that makes the prompts reach the Goal (existing pattern, proven tool, prior run, test that confirms it)
+- **Expects**: state required before prompt 1 (files present, steps done, earlier files of the collection finished)
+- **Needs**: inputs and resources: files, tools, API keys, `intended_model`, estimated cost
+- **Assumes**: unverified premises; each names the prompt that fails if the premise is false
+- **Writes**: files and folders the sequence creates or changes (input for PRMT-CL-02, PRMT-CL-03)
+- **Done check**: machine-checkable test that proves the sequence already ran (PRMT-OV-02)
+- **Collection**: `[COLLECTION] [ NN / NN ]` or `none` (PRMT-OV-03)
+- **Run mode**: `First`, `Sequential`, `Parallel`, or `Single` (PRMT-OV-03)
+
+Verifiable from artifact: the section exists before the first opening fence and holds the 10 list items in order.
+
+**BAD** (purpose hidden in a one-line comment, no done check):
+`````markdown
+<!-- Fixes auth bugs. -->
+
+## Prompt 1 - Security analysis
+`````
+
+**GOOD**:
+`````markdown
+## Sequence Overview
+
+- **Why**: Expired JWTs crash the API server (PROBLEMS.md `AUTHSYST-PR-0003`)
+- **Goal**: Expired JWTs return 401; `tests/unit/auth.test.ts` passes
+- **Why it works**: `jsonwebtoken` throws `TokenExpiredError` for expired tokens; catching it in `validateToken` is the pattern `src/auth/refresh.ts` already uses
+- **Expects**: `S01_SecFixAnalysis/_INFO_SecurityAnalysis.md` exists (output of `_PROMPTS_01-SecFix-Analysis.md`)
+- **Needs**: `src/auth/`, `pnpm`, `intended_model` claude-sonnet-5, about $3
+- **Assumes**: The crash comes from `validateToken` only (prompt 1 fails otherwise)
+- **Writes**: `src/auth/`, `tests/unit/auth.test.ts`
+- **Done check**: `__STRUT_SecFix.md` step P2-S3 is `[x]` and `pnpm test:auth` passes
+- **Collection**: SecFix [ 02 / 03 ]
+- **Run mode**: Sequential
+
+## Prompt 1 - Fix token validation
+`````
+
+## PRMT-OV-02: Machine-Checkable Done Check
+
+The Done check names a test whose result an agent can read without judgement: a STRUT or TASKS checkbox state, a file that exists with named content, a test command that passes, a commit message in `git log`. Before starting the file, whoever starts it (user, `/go`, execution engine) runs the Done check; if it passes, the sequence is reported as already run and not executed again (complements the per-step guard of `prompt-protocol.py start`).
+
+**BAD**: "**Done check**: The auth module works correctly"
+
+**GOOD**: "**Done check**: `__STRUT_SecFix.md` step P2-S3 is `[x]`; `src/auth/validate.ts` contains `TokenExpiredError`"
+
+## PRMT-OV-03: Collection and Run Mode Match the Filename
+
+- Single file (not part of a collection): no run-mode suffix, `**Collection**: none`, `**Run mode**: Single`
+- Collection file: `**Collection**: [COLLECTION] [ NN / NN ]`, where `[COLLECTION]` is the shared DomainShort of the topics (PRMT-NM-04), the first `NN` is this file's position and the second the number of files; when a planning document exists, append ` - [planning document filename]`. `**Run mode**` equals the filename suffix without the hyphen (PRMT-CL-01); the first file has no suffix and `**Run mode**: First` (PRMT-CL-04)
+
+Verifiable from artifact: filename suffix, `Collection` position, and `Run mode` agree; the position equals the file's rank among the collection files.
+
+**BAD**: file `_PROMPTS_02-SecFix-Fix-Parallel.md` with `**Run mode**: Sequential`
+
+**GOOD**: file `_PROMPTS_02-SecFix-Fix-Parallel.md` with `**Collection**: SecFix [ 02 / 03 ] - __STRUT_SecFix.md` and `**Run mode**: Parallel`
+
+## PRMT-CL-01: Run-Mode Suffix
+
+A collection is two or more prompts files written to be executed together. Work stream = chain of prompts in which each prompt reads output of earlier prompts of the chain; two work streams are independent when neither reads output of the other. `[NN]` is unique and ordered across the whole collection, also when the files live in different working folders. Every collection file except the first (PRMT-CL-04) ends its filename with a run-mode suffix: `_PROMPTS_[NN]-[Topic]-Sequential.md` or `_PROMPTS_[NN]-[Topic]-Parallel.md`. A single prompts file carries no suffix. The suffix states how the file starts relative to the files before it:
+- `-Sequential`: the file starts only after every earlier file of the collection has finished
+- `-Parallel`: the file starts together with the file directly before it; it does not wait for that file to finish
+
+Run wave = the first file or one `-Sequential` file, plus all `-Parallel` files directly after it. The files of one run wave execute at the same time; the next `-Sequential` file waits for all of them.
+
+Constraints:
+- The first file of a collection carries no suffix (PRMT-CL-04)
+- The last file of a collection is `-Sequential`, so it collects the commits of the last run wave (PRMT-CL-03)
+- The suffix is not part of `[Topic]` (not counted toward the 30-char limit of PRMT-NM-04) and not part of the Prompt Marker file ID (PRMT-FT-10)
+
+**BAD** (collection without suffixes, run order unknown):
+`_PROMPTS_01-SecFix-Analysis.md`, `_PROMPTS_02-SecFix-FixAuth.md`, `_PROMPTS_03-SecFix-FixSession.md`
+
+**GOOD** (02 and 03 run at the same time after 01; 04 waits for 02 and 03):
+`_PROMPTS_01-SecFix-Analysis.md`, `_PROMPTS_02-SecFix-FixAuth-Sequential.md`, `_PROMPTS_03-SecFix-FixSession-Parallel.md`, `_PROMPTS_04-SecFix-Verify-Sequential.md`
+
+## PRMT-CL-02: Isolation and Parallel Safety
+
+Default for every collection file (first file, `-Sequential`, or `-Parallel`): isolated scope, so files do not interfere with each other and any run wave can later be parallelized:
+- Own working folder: session subfolder `S[NN]_[Topic]/`, `[NN]` = the prompts file's number (prompt file in its `_agentwork/`, `Working folder:` line points to it)
+- Own artifacts: outputs written only inside the own working folder or to paths listed only in this file's `Writes`
+- Own cards: findings and Fails card with the file's own topic
+- Shared inputs are read-only; a file reads the output of an earlier file only from that file's working folder, named in `Expects`
+- Shared tracking files (STRUT or TASKS plan, `PROGRESS.md`) are written only by `prompt-protocol.py end`, which serializes the writes with a lock file (`.tmp_[file].lock`)
+
+Deviations from the default (shared folder, shared output file) are stated in `Assumes` with the reason and force `-Sequential`.
+
+A `-Parallel` file may only follow a file whose work it cannot disturb. Its `Writes` field shares no path with the `Writes` of any other file of its run wave, and it reads no path that another file of its run wave writes. Cards follow the same rule: each file of a run wave has its own findings and Fails card topic.
+
+Verifiable from artifact: compare the `Writes` fields of all files in one run wave; no path or parent folder appears twice.
+
+**BAD**: `02-...-Sequential` writes `src/auth/`, `03-...-Parallel` writes `src/auth/session.ts`
+
+**GOOD**: `02-...-Sequential` writes `src/auth/token.ts`, `03-...-Parallel` writes `src/session/`
+
+## PRMT-CL-03: Collective Commits
+
+Files of one run wave run at the same time; per-prompt commits from several files would collide in the git index. In a collection, commits happen only in `-Sequential` files, at start and at end:
+- Every `prompt-protocol.py end` call in a collection file has no `--paths` (commit skipped), except the last prompt of a `-Sequential` file
+- First prompt of a `-Sequential` file, only if the previous run wave contains `-Parallel` files (they left uncommitted changes): `prompt-protocol.py start --commit-paths [path] ...` with the union of the `Writes` fields of those `-Parallel` files, and `--message "prompts: collect run wave [COLLECTION] [NN]-[NN]"`. Previous run wave without `-Parallel` files: no `--commit-paths` (its `-Sequential` file already committed at its end); `start` itself commits only paths with changes (`collect_commit OK state=nothing_to_commit` otherwise)
+- Last prompt of a `-Sequential` file: `prompt-protocol.py end --paths [path] ...` with the file's own `Writes`
+- `-Parallel` files never commit; the next `-Sequential` file collects their output
+- Path base: working folders differ per file, so every `start`/`end` call with commit paths passes `--repo [REPO_ROOT]` (git repository root, same value in every file) and `--commit-paths` / `--paths` are relative to `[REPO_ROOT]`
+
+Prompts files outside a collection (Run mode `Single`) keep per-prompt commits (`end --paths` in every implementation prompt).
+
+**BAD** (`-Parallel` file commits per prompt):
+```
+End: Run `prompt-protocol.py end --step P3-S1 --paths src/session/store.ts`
+```
+
+**GOOD** (first prompt of `_PROMPTS_04-SecFix-Verify-Sequential.md`; run wave 02-03: file 02 committed at its end, so only the `-Parallel` file 03 is collected):
+```
+Start: Run `prompt-protocol.py start --session [SESSION] --working [SESSION]/S04_SecFixVerify --repo [REPO_ROOT] --step P4-S1 --commit-paths src/session/ --message "prompts: collect run wave SecFix 02-03"`
+```
+
+## PRMT-CL-04: First File Without Suffix
+
+The run-mode suffix looks backward: it states how a file starts relative to the files before it. The first file of a collection has no file before it, so it never carries a suffix. A suffix on file 01 would suggest a forward meaning ("the next file runs in parallel") and mislead users and agents about the direction.
+
+- First file: `_PROMPTS_01-[Topic].md`, `**Collection**: [COLLECTION] [ 01 / NN ]`, `**Run mode**: First`
+- It opens the first run wave and otherwise follows the rules for `-Sequential` files: it commits its own `Writes` at its end (PRMT-CL-03); it never collects at start
+- A file without suffix and with `**Collection**: none` is a single file (Run mode `Single`), not the first file of a collection
+
+Verifiable from artifact: in a collection, exactly the file with the lowest `[NN]` has no suffix and `Run mode: First`; every other file has a suffix.
+
+**BAD**: `_PROMPTS_01-SecFix-Analysis-Sequential.md`, `_PROMPTS_01-SecFix-Analysis-Parallel.md`
+
+**GOOD**: `_PROMPTS_01-SecFix-Analysis.md`, `_PROMPTS_02-SecFix-FixAuth-Parallel.md`
 
 ## PRMT-ST-01: Identifiable Objective
 
@@ -922,7 +1069,7 @@ Second prompt.
 
 Every prompt in a prompt file MUST include a Prompt Marker as the first line inside each prompt's fence. The marker identifies the source file, shows the current prompt number and total prompt count in zero-padded format, and summarizes the prompt's purpose.
 
-The marker format is: `[NN]-[Topic] [ NN / NN ] - [brief summary]` where `[NN]-[Topic]` is the file identifier derived from the filename `_PROMPTS_[NN]-[Topic].md`. This ensures every prompt is traceable to its source file. When the prompt sequence is derived from a planning document (STRUT, TASKS, IMPL per PRMT-SC-06), the summary MUST include plan phase/step references: `[NN]-[Topic] [ NN / NN ] - [plan step ID] [brief summary]`. Without a planning document, the summary is the heading text: `[NN]-[Topic] [ NN / NN ] - [brief summary]`. The summary gives the model the same orientation the heading gives the human reader.
+The marker format is: `[NN]-[Topic] [ NN / NN ] - [brief summary]` where `[NN]-[Topic]` is the file identifier derived from the filename `_PROMPTS_[NN]-[Topic].md`; a run-mode suffix (`-Sequential`, `-Parallel`, PRMT-CL-01) is not part of the file identifier. This ensures every prompt is traceable to its source file. When the prompt sequence is derived from a planning document (STRUT, TASKS, IMPL per PRMT-SC-06), the summary MUST include plan phase/step references: `[NN]-[Topic] [ NN / NN ] - [plan step ID] [brief summary]`. Without a planning document, the summary is the heading text: `[NN]-[Topic] [ NN / NN ] - [brief summary]`. The summary gives the model the same orientation the heading gives the human reader.
 
 The marker goes inside the fence, as the first line of prompt content, followed by an empty line before the self-contained opening:
 
@@ -1127,11 +1274,11 @@ Constraints:
 
 ## PRMT-NM-01: Filename Pattern
 
-`_PROMPTS_[NN]-[Topic].md` where [NN] is a zero-padded sequence number and Topic is CamelCase.
+`_PROMPTS_[NN]-[Topic].md` where [NN] is a zero-padded sequence number and Topic is CamelCase. Collection files after the first append a run-mode suffix (PRMT-CL-04): `_PROMPTS_[NN]-[Topic]-Sequential.md` or `_PROMPTS_[NN]-[Topic]-Parallel.md` (PRMT-CL-01).
 
 **BAD:** `prompts.md`, `PROMPTS-setup.md`, `_PROMPTS_setup project.md`, `_PROMPTS_SetupProject.md`
 
-**GOOD:** `_PROMPTS_01-SetupProject.md`, `_PROMPTS_02-MigrateAuth.md`, `_PROMPTS_01-AnalyzePerformance.md`
+**GOOD:** `_PROMPTS_01-SetupProject.md`, `_PROMPTS_01-AnalyzePerformance.md`, `_PROMPTS_02-MigrateAuth-Parallel.md`
 
 ## PRMT-NM-02: Topic Describes Purpose
 
@@ -1149,7 +1296,7 @@ The Topic in the filename describes the prompts file purpose, not the project or
 
 **GOOD:** `_PROMPTS_01-SetupProject.md`, `_PROMPTS_02-MigrateAuth.md`
 
-When a sequence continues across files (PRMT-SC-04), each file gets its own number in the same sequence: `_PROMPTS_01-ImplCore.md`, `_PROMPTS_02-ImplAuth.md`, `_PROMPTS_03-Verify.md`.
+When a sequence continues across files (PRMT-SC-04), the files form a collection; each file gets its own number, files after the first the suffix `-Sequential` (PRMT-CL-04): `_PROMPTS_01-ImplCore.md`, `_PROMPTS_02-ImplAuth-Sequential.md`, `_PROMPTS_03-Verify-Sequential.md`.
 
 ## PRMT-NM-04: Topic Uniqueness and Brevity
 
@@ -1276,11 +1423,11 @@ prompt-protocol.py end --session-folder [SESSION_FOLDER] --working-folder [WORKI
 
 ## PRMT-SC-04: Chain Length Limit
 
-A prompts file holds max 10 implementation prompts. Verification checkpoints (PRMT-SQ-04) do not count. Longer sequences continue in the next numbered prompts file (PRMT-NM-03). Each file ends with its final checkpoint and a commit; the next file starts with its own self-contained opening.
+A prompts file holds max 10 implementation prompts by default; [ACTOR] may set another limit for the task (state it in the Budget comment). Verification checkpoints (PRMT-SQ-04) do not count. Longer sequences continue in the next numbered prompts file (PRMT-NM-03) and form a collection (PRMT-CL-01). Each file ends with its final checkpoint and a commit (collection files: PRMT-CL-03); the next file starts with its own self-contained opening.
 
 Rationale: Error rates compound only across unchecked steps. Verification checkpoints find and fix glitches before later prompts build on them, so reliability depends on per-prompt load (PRMT-SC-05, PRMT-SC-07) and checkpoint interval, not on chain length. The 10-prompt limit keeps files reviewable and limits a restart to one file. Fill a file up to 10 implementation prompts before starting the next file; many short files add context loading and checkpoint overhead without reliability gain.
 
-Verifiable from artifact: count implementation prompts (fenced blocks separated by `---`, excluding `## Verification Checkpoint N` blocks) in the file. Count above 10 = violation. A file that ends below 10 implementation prompts while the next file of the same sequence exists = fragmentation finding.
+Verifiable from artifact: count implementation prompts (fenced blocks separated by `---`, excluding `## Verification Checkpoint N` blocks) in the file. Count above the limit (10 or the [ACTOR] limit) = violation. A file that ends below the limit while the next file continues the same work stream = fragmentation finding. Files split by independent, isolated work streams (PRMT-CL-02) are not fragmentation.
 
 **BAD** (12 implementation prompts in one file, no checkpoints):
 `````markdown

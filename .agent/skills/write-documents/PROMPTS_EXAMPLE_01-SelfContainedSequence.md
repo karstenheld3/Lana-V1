@@ -47,6 +47,19 @@ effort: high
 prompt_system: IPPS
 ---
 
+## Sequence Overview
+
+- **Why**: The project has no user API; clients cannot create or read users
+- **Goal**: `src/modules/users/` serves the 5 user endpoints; `tests/modules/users.test.ts` passes
+- **Why it works**: The design file fixes schemas before code; prompt 2 copies the patterns of `src/modules/`; prompt 3 tests every endpoint
+- **Expects**: `__STRUT_SetupApiModule.md` exists with steps P1-S1, P2-S1, P3-S1 open
+- **Needs**: `src/modules/` patterns, `npx tsc`, `npx jest`, `intended_model` claude-sonnet-5, about $5.40
+- **Assumes**: The existing test framework in `tests/` runs module tests without extra setup (prompt 3 fails otherwise)
+- **Writes**: `_INFO_ApiDesign.md`, `src/modules/users/routes.ts`, `src/modules/users/validator.ts`, `tests/modules/users.test.ts`
+- **Done check**: `__STRUT_SetupApiModule.md` step P3-S1 is `[x]` and `tests/modules/users.test.ts` exists
+- **Collection**: none
+- **Run mode**: Single
+
 <!-- Planning document: __STRUT_SetupApiModule.md, phases P1-P3
 Budget (PROMPTS_GUIDES.md Section 1g): model row claude-sonnet-5, generation G08, effort high, effective rung G08, explicitness outcome, Items 6, task 1.5 HWH (Human Work Hours) (P1 0.5, P2 0.5, P3 0.5), 3 implementation prompts, estimated cost $5.40
 Each prompt implements one phase of the STRUT plan.
@@ -154,4 +167,5 @@ End: Run `prompt-protocol.py end --session E:\Dev\ProjectX\_2026-10-18_ApiSetup 
 - **Execution authority** (PRMT-EX-03): All 3 prompts include "Execute without asking for confirmation" in Constraints.
 - **Standing constraints in card 00**: Hang-safety, runtime checks, findings card, and file-scope rules live in `__CARD_00-Rules.md` section "Standing constraints". Each prompt references the section with one line (PRMT-ST-02, PRMT-HS-01, PRMT-RB-02).
 - **Start/End protocol calls**: Every implementation prompt calls `prompt-protocol.py start` before work and `prompt-protocol.py end` before finishing, with `--prior` and `--paths` values (PRMT-RB-06, FR-55).
+- **Sequence Overview** (PRMT-OV-01): The file states why it exists, what it needs, what it writes, and a Done check before the first prompt. Single file: no run-mode suffix, `Collection: none`, `Run mode: Single` (PRMT-OV-03).
 - **Session and working folder**: All 3 prompts declare `Session:` and `Working folder:` with absolute paths after the Prompt Marker. The file-scope rule lives in card 00 (PRMT-SC-08).

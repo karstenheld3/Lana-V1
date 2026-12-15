@@ -104,6 +104,37 @@ class PromptProtocolStartTestCase(unittest.TestCase):
     self.assertEqual(code, 1)
     _helpers.assert_guard(lines, "session_anchor", "FAIL")
 
+  def test_tc_79_start_collect_commit(self):
+    """TC-79: start with --commit-paths commits only those paths of the previous run wave."""
+    wave_file = self.working / "wave.txt"
+    other_file = self.working / "other.txt"
+    wave_file.write_text("wave output", encoding="utf-8")
+    other_file.write_text("not in wave", encoding="utf-8")
+    code, lines, _ = _helpers.run_script(
+      SCRIPT,
+      ["start", "--session", str(self.session), "--working", str(self.working),
+       "--strut", str(self.strut), "--step", "P1-S1",
+       "--commit-paths", "wave.txt", "--message", "prompts: collect wave 1"],
+      self.working
+    )
+    self.assertEqual(code, 0)
+    _helpers.assert_guard(lines, "collect_commit", "OK", count="1")
+    result = subprocess.run(["git", "-C", str(self.working), "status", "--porcelain"], capture_output=True, text=True, check=True)
+    self.assertNotIn("wave.txt", result.stdout)
+    self.assertIn("other.txt", result.stdout)
+
+  def test_tc_80_start_collect_commit_nothing(self):
+    """TC-80: start with --commit-paths and no changes -> collect_commit OK nothing_to_commit."""
+    code, lines, _ = _helpers.run_script(
+      SCRIPT,
+      ["start", "--session", str(self.session), "--working", str(self.working),
+       "--strut", str(self.strut), "--step", "P1-S1", "--commit-paths", "_STRUT_Test.md"],
+      self.working
+    )
+    self.assertEqual(code, 0)
+    guard = _helpers.contract_lines(lines)["guards"]["collect_commit"]
+    self.assertEqual(guard[0], "OK")
+
 
 class PromptProtocolEndTestCase(unittest.TestCase):
   """Category 5: end subcommand tests."""
@@ -180,6 +211,17 @@ class PromptProtocolEndTestCase(unittest.TestCase):
     self.assertEqual(code, 0)
     lines_count_after = len(self.progress.read_text(encoding="utf-8").splitlines())
     self.assertEqual(lines_count_before, lines_count_after)
+
+  def test_tc_81_end_lock_stale_and_cleanup(self):
+    """TC-81: end recovers from a stale STRUT lock and leaves no lock file behind."""
+    stale_lock = self.working / ".tmp__STRUT_Test.md.lock"
+    stale_lock.write_text("", encoding="utf-8")
+    old_time = stale_lock.stat().st_mtime - 120
+    os.utime(stale_lock, (old_time, old_time))
+    code, lines, _ = self._run_end(["--paths", "file1.txt"])
+    self.assertEqual(code, 0)
+    _helpers.assert_guard(lines, "step_marked", "OK", step="P1-S1")
+    self.assertEqual(list(self.working.glob(".tmp_*.lock")), [])
 
   def test_tc_56_end_no_push(self):
     """TC-56: end does not push to remote."""

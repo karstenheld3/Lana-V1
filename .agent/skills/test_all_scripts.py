@@ -26,15 +26,14 @@ LLM_TOOLS = "llm-tools"
 LLM_EVAL = f"{LLM_TOOLS}/evaluation"
 LLM_TRANS = f"{LLM_TOOLS}/transcription"
 LLM_CU = f"{LLM_TOOLS}/computer-use"
-LLM_SCRIPTS = f"{LLM_TOOLS}/_scripts"
 
 ALL_SCRIPTS = [
   "coding-conventions/reindent.py",
-  f"{LLM_SCRIPTS}/call-llm.py",
-  f"{LLM_SCRIPTS}/call-llm-batch.py",
-  f"{LLM_SCRIPTS}/find-workers-limit.py",
-  f"{LLM_SCRIPTS}/test-call-llm.py",
-  f"{LLM_SCRIPTS}/llm-tools-selftest.py",
+  f"{LLM_TOOLS}/call-llm.py",
+  f"{LLM_TOOLS}/call-llm-batch.py",
+  f"{LLM_TOOLS}/find-workers-limit.py",
+  f"{LLM_TOOLS}/test-call-llm.py",
+  f"{LLM_TOOLS}/llm-tools-selftest.py",
   f"{LLM_EVAL}/generate-questions.py",
   f"{LLM_EVAL}/generate-answers.py",
   f"{LLM_EVAL}/evaluate-answers.py",
@@ -51,10 +50,10 @@ ALL_SCRIPTS = [
 
 HELP_SCRIPTS = [
   "coding-conventions/reindent.py",
-  f"{LLM_SCRIPTS}/call-llm.py",
-  f"{LLM_SCRIPTS}/call-llm-batch.py",
-  f"{LLM_SCRIPTS}/find-workers-limit.py",
-  f"{LLM_SCRIPTS}/test-call-llm.py",
+  f"{LLM_TOOLS}/call-llm.py",
+  f"{LLM_TOOLS}/call-llm-batch.py",
+  f"{LLM_TOOLS}/find-workers-limit.py",
+  f"{LLM_TOOLS}/test-call-llm.py",
   f"{LLM_EVAL}/generate-questions.py",
   f"{LLM_EVAL}/generate-answers.py",
   f"{LLM_EVAL}/evaluate-answers.py",
@@ -254,8 +253,7 @@ def test_4a_reindent(R):
 def test_4b_call_llm(R):
   print("\n=== TEST 4b: call-llm.py functions ===")
   eval_dir = SKILLS_DIR / LLM_TOOLS
-  scripts_dir = SKILLS_DIR / LLM_SCRIPTS
-  mod = load_mod("call_llm", scripts_dir / "call-llm.py")
+  mod = load_mod("call_llm", eval_dir / "call-llm.py")
   if not mod:
     R.skip("call-llm.py: could not import (missing openai/anthropic?)")
     return
@@ -321,8 +319,7 @@ def test_4b_call_llm(R):
 def test_4c_call_llm_batch(R):
   print("\n=== TEST 4c: call-llm-batch.py functions ===")
   eval_dir = SKILLS_DIR / LLM_TOOLS
-  scripts_dir = SKILLS_DIR / LLM_SCRIPTS
-  mod = load_mod("call_llm_batch", scripts_dir / "call-llm-batch.py")
+  mod = load_mod("call_llm_batch", eval_dir / "call-llm-batch.py")
   if not mod:
     R.skip("call-llm-batch.py: could not import")
     return
@@ -409,7 +406,7 @@ def test_5_error_messages(R):
   print("\n=== TEST 5: Error messages for missing files ===")
 
   # call-llm.py with missing keys file
-  fp = SKILLS_DIR / LLM_SCRIPTS / "call-llm.py"
+  fp = SKILLS_DIR / LLM_TOOLS / "call-llm.py"
   code, out, err = run_script(fp, [
     "--model", "gpt-4o",
     "--prompt-file", "nonexistent_prompt.md",
@@ -454,8 +451,8 @@ def test_6_compare_originals(R):
   # Compare function signatures and key logic by loading both versions
   # (module name, original path in DevSystemV3.5, current path, function)
   pairs = [
-    ("call_llm_orig", "llm-evaluation/call-llm.py", f"{LLM_SCRIPTS}/call-llm.py", "build_api_params"),
-    ("call_llm_batch_orig", "llm-evaluation/call-llm-batch.py", f"{LLM_SCRIPTS}/call-llm-batch.py", "build_api_params"),
+    ("call_llm_orig", "llm-evaluation/call-llm.py", f"{LLM_TOOLS}/call-llm.py", "build_api_params"),
+    ("call_llm_batch_orig", "llm-evaluation/call-llm-batch.py", f"{LLM_TOOLS}/call-llm-batch.py", "build_api_params"),
     ("reindent_orig", "coding-conventions/reindent.py", "coding-conventions/reindent.py", "detect_indentation"),
   ]
 
@@ -494,9 +491,8 @@ def test_6_compare_originals(R):
 
   # Compare build_api_params output for same inputs
   eval_dir = SKILLS_DIR / LLM_TOOLS
-  scripts_dir = SKILLS_DIR / LLM_SCRIPTS
   orig_mod = load_mod("call_llm_cmp_orig", ORIGINAL_SKILLS / "llm-evaluation" / "call-llm.py")
-  new_mod = load_mod("call_llm_cmp_new", scripts_dir / "call-llm.py")
+  new_mod = load_mod("call_llm_cmp_new", eval_dir / "call-llm.py")
 
   if orig_mod and new_mod:
     try:

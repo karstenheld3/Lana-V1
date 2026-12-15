@@ -6,14 +6,48 @@ PROMPTS_ROBUSTNESS_GUIDES.md Section 3.7.
 """
 
 import argparse
+import contextlib
 import os
 import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 DEFAULT_GIT_TIMEOUT_SECONDS = 60
+LOCK_WAIT_SECONDS = 30
+LOCK_STALE_SECONDS = 60
+
+
+@contextlib.contextmanager
+def file_lock(target_path):
+  """Serialize read-modify-write of a file shared by parallel prompt sequences (PRMT-CL-02)."""
+  target_path = Path(target_path)
+  lock_path = target_path.parent / f".tmp_{target_path.name}.lock"
+  deadline = time.monotonic() + LOCK_WAIT_SECONDS
+  while True:
+    try:
+      handle = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+      os.close(handle)
+      break
+    except FileExistsError:
+      try:
+        if time.time() - lock_path.stat().st_mtime > LOCK_STALE_SECONDS:
+          lock_path.unlink()
+          continue
+      except FileNotFoundError:
+        continue
+      if time.monotonic() > deadline:
+        raise TimeoutError(f"lock busy: {lock_path}")
+      time.sleep(0.1)
+  try:
+    yield
+  finally:
+    try:
+      lock_path.unlink()
+    except FileNotFoundError:
+      pass
 
 
 def log_guard(name, status, **values):
@@ -173,6 +207,20 @@ def cmd_start(args):
     return 1
   log_guard("prior_artifacts", "OK", count=len(prior))
 
+  # collect_commit (first prompt of a -Sequential file commits the previous run wave)
+  commit_paths_list = args.commit_paths or []
+  if commit_paths_list:
+    repo = Path(args.repo[0]) if args.repo else working
+    message = args.message or f"prompts: collect run wave before {step}"
+    outcome, names = commit_paths(repo, commit_paths_list, message)
+    if outcome == "failed":
+      log_guard("collect_commit", "FAIL", paths=",".join(commit_paths_list))
+      return 1
+    if outcome == "nothing_to_commit":
+      log_guard("collect_commit", "OK", state="nothing_to_commit")
+    else:
+      log_guard("collect_commit", "OK", count=len(names))
+
   # DATA outputs
   findings = read_findings_titles(working)
   never_again = read_never_again(working)
@@ -253,7 +301,8 @@ def cmd_end(args):
 
   # step_marked
   if strut_path:
-    marked = mark_step_done(strut_path, step)
+    with file_lock(strut_path):
+      marked = mark_step_done(strut_path, step)
     if not marked:
       log_guard("step_marked", "FAIL", step=step)
       return 1
@@ -261,7 +310,8 @@ def cmd_end(args):
 
   # progress_appended
   if progress_path:
-    appended = append_progress(progress_path, f"{step} done")
+    with file_lock(progress_path):
+      appended = append_progress(progress_path, f"{step} done")
     if not appended:
       log_guard("progress_appended", "FAIL", path=str(progress_path))
       return 1
@@ -305,6 +355,8 @@ def main():
   start_parser.add_argument("--step", required=True)
   start_parser.add_argument("--prior", action="append")
   start_parser.add_argument("--repo", action="append")
+  start_parser.add_argument("--commit-paths", action="append")
+  start_parser.add_argument("--message", default=None)
 
   end_parser = subparsers.add_parser("end", help="close a prompt step")
   end_parser.add_argument("--strut", default=None)

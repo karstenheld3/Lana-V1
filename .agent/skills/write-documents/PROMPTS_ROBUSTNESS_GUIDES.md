@@ -163,6 +163,8 @@ When a prompt sequence uses a card system (compact context documents read at the
 
 **Card 00 Section 4 (end-of-prompt protocol)** files glitches in the findings card, runs `prompt-protocol.py end`, and reads `DATA:` unrelated_changes.
 
+**Collections** (PRMT-CL-03): in a `-Sequential` file, the first prompt's `start` adds `--commit-paths` with the `Writes` of the `-Parallel` files of the previous run wave, only if that run wave has `-Parallel` files (`GUARD: collect_commit`) and the last prompt's `end` carries `--paths` with the file's `Writes`; all other `end` calls in collection files carry no `--paths`.
+
 The card system reference:
 
 ```

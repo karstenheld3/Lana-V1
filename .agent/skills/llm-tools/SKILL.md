@@ -19,7 +19,7 @@ Read this file, then jump to exactly one target:
 - **Automate the desktop with LLM vision** (click, type, navigate) → `computer-use/COMPUTER_USE.md`
 - **Discover new models, fetch or search model data, compare benchmarks** (registry gaps, bulk model data, filters by footprint, price, capability, modality, benchmark table) → `discover/DISCOVER.md`
 - **Install or remove** → `SETUP.md`, `UNINSTALL.md`
-- **Verify the skill works** → `_scripts/llm-tools-selftest.py --skip-api-calls`, `_scripts/test-call-llm.py --keys-file [API_KEYS_FILE]`
+- **Verify the skill works** → `llm-tools-selftest.py --skip-api-calls`, `test-call-llm.py --keys-file [API_KEYS_FILE]`
 
 ## Do NOT Apply When
 
@@ -37,12 +37,11 @@ llm-tools/
 ├── model-registry.json              model IDs, prefix routing, context/output limits, methods, efforts, generation ladder
 ├── model-pricing.json               USD per 1M tokens (standard tier, long-context tier)
 ├── model-parameter-mapping.json     effort level → API parameter mapping
-├── _scripts/                        shared call scripts (resolve the JSONs from the parent folder)
-│   ├── call-llm.py                  single call, auto-detects image/text input
-│   ├── call-llm-batch.py            batch folder processing, parallel workers, resume
-│   ├── find-workers-limit.py        probe max concurrent workers per provider
-│   ├── test-call-llm.py             API matrix test (models x efforts), needs real keys
-│   └── llm-tools-selftest.py        structural self-test of all scripts and JSONs
+├── call-llm.py                      single call, auto-detects image/text input
+├── call-llm-batch.py                batch folder processing, parallel workers, resume
+├── find-workers-limit.py            probe max concurrent workers per provider
+├── test-call-llm.py                 API matrix test (models x efforts), needs real keys
+├── llm-tools-selftest.py            structural self-test of all scripts and JSONs
 ├── evaluation/                      pipeline: generate-questions → generate-answers → evaluate-answers, compare runs, analyze costs
 ├── transcription/                   transcribe-image-to-markdown.py, transcribe-audio-to-markdown.py, prompts/
 ├── computer-use/                    cli.py, core.py (Anthropic computer-use tool loop)
@@ -51,7 +50,7 @@ llm-tools/
 
 ## Shared Rules
 
-- All scripts resolve the three model JSONs from the `llm-tools/` root. Scripts in `_scripts/` and the function subfolders use `Path(__file__).resolve().parent.parent`. Never copy the JSONs into a subfolder
+- All scripts resolve the three model JSONs from the `llm-tools/` root. Scripts in subfolders use `Path(__file__).resolve().parent.parent`. Never copy the JSONs into a subfolder
 - Model data changes follow `SOPS.md` SOP 5 (edit here, regenerate `MODEL_INVENTORY.md` via session `!ModelRegistryUpdate`, sync to `[AGENT_FOLDER]`)
 - Python: `[SKILL_TOOLS_FOLDER]/llm-venv/Scripts/python.exe`. Keys: `[API_KEYS_FILE]` (`OPENAI_API_KEY=`, `ANTHROPIC_API_KEY=`, one per line) passed via `--keys-file`
 - Effort levels everywhere: `none | minimal | low | medium | high | xhigh | max` mapped by `model-parameter-mapping.json`; the registry lists which levels each model supports
@@ -67,10 +66,10 @@ llm-tools/
 $venv = "[SKILL_TOOLS_FOLDER]\llm-venv\Scripts\python.exe"
 $skill = "[AGENT_FOLDER]\skills\llm-tools"
 
-& $venv "$skill\_scripts\call-llm.py" --model gpt-5-mini --input-file page.jpg --prompt-file prompt.md --keys-file [API_KEYS_FILE]
-& $venv "$skill\_scripts\call-llm-batch.py" --model gpt-5-mini --input-folder images\ --output-folder out\ --prompt-file prompt.md --workers 8 --keys-file [API_KEYS_FILE]
+& $venv "$skill\call-llm.py" --model gpt-5-mini --input-file page.jpg --prompt-file prompt.md --keys-file [API_KEYS_FILE]
+& $venv "$skill\call-llm-batch.py" --model gpt-5-mini --input-folder images\ --output-folder out\ --prompt-file prompt.md --workers 8 --keys-file [API_KEYS_FILE]
 & $venv "$skill\transcription\transcribe-image-to-markdown.py" --input-folder images\ --output-folder out\ --model gpt-5-mini --keys-file [API_KEYS_FILE]
 & $venv "$skill\computer-use\cli.py" -k [API_KEYS_FILE] "Click the Start button"
 & $venv "$skill\discover\discover-models.py" new --keys-file [API_KEYS_FILE]
-& $venv "$skill\_scripts\llm-tools-selftest.py" --skip-api-calls
+& $venv "$skill\llm-tools-selftest.py" --skip-api-calls
 ```
