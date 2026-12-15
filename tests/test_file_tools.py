@@ -1,8 +1,8 @@
 """TK-010: file reading tools (IP01 TC-16..18, TC-23)."""
 import pytest
 from pathlib import Path
-from lana.tools import ToolContext, ToolError, ToolRegistry
-from lana.tools.file_tools import execute_find_by_name, execute_grep_search, execute_list_dir, execute_read_file, normalize, path_not_found_hint
+from lana.tools import ToolContext, ToolError, ToolRegistry, file_tools
+from lana.tools.file_tools import _find_rg, execute_find_by_name, execute_grep_search, execute_list_dir, execute_read_file, execute_search, normalize, path_not_found_hint
 
 
 @pytest.fixture
@@ -156,8 +156,6 @@ def test_list_dir_not_found_includes_hint(tmp_path, context):
 
 
 # ripgrep integration: run the same search tests with rg when .agent-tools/rg.exe is available
-from lana.tools.file_tools import _find_rg, execute_search
-
 @pytest.fixture
 def rg_context(tmp_path):
   """Context with tools_dir pointing to workspace .agent-tools (skipped if rg not present)."""
@@ -267,3 +265,49 @@ def test_unified_search_name_finds_underscore_dirs(tmp_path, rg_context):
   (tmp_path / ".git").mkdir()
   result = execute_search({"Query": "_*", "SearchPath": str(tmp_path), "Mode": "name", "Type": "directory"}, rg_context)
   assert "_Sessions" in result
+
+
+# LANAAUDIT RV-004: no content-search path returns a line from the API key file
+@pytest.fixture
+def key_workspace(tmp_path):
+  config_dir = tmp_path / ".agent-data" / "config"
+  config_dir.mkdir(parents=True)
+  (config_dir / ".api-keys.txt").write_text("OPENAI_API_KEY=sk-test\n", encoding="utf-8")
+  (config_dir / "agent-config.json").write_text('{"note": "OPENAI_API_KEY"}\n', encoding="utf-8")
+  return tmp_path
+
+
+def _no_python_fallback(*args, **kwargs):
+  raise AssertionError("the ripgrep path fell back to the Python walker")
+
+
+@pytest.mark.parametrize("match_per_line", [False, True])
+def test_grep_search_python_skips_the_key_file(key_workspace, match_per_line):
+  context = ToolContext(workspace=key_workspace, tool_result_max_chars=50000)
+  result = execute_grep_search({"SearchPath": str(key_workspace / ".agent-data" / "config"), "Query": "OPENAI_API_KEY", "MatchPerLine": match_per_line}, context)
+  assert "agent-config.json" in result
+  assert ".api-keys.txt" not in result
+
+
+@pytest.mark.parametrize("match_per_line", [False, True])
+def test_grep_search_rg_skips_the_key_file(key_workspace, rg_context, monkeypatch, match_per_line):
+  monkeypatch.setattr(file_tools, "_grep_python", _no_python_fallback)
+  result = execute_grep_search({"SearchPath": str(key_workspace / ".agent-data" / "config"), "Query": "OPENAI_API_KEY", "MatchPerLine": match_per_line}, rg_context)
+  assert "agent-config.json" in result
+  assert ".api-keys.txt" not in result
+
+
+@pytest.mark.parametrize("match_per_line", [False, True])
+def test_unified_search_python_skips_the_key_file(key_workspace, match_per_line):
+  context = ToolContext(workspace=key_workspace, tool_result_max_chars=50000)
+  result = execute_search({"SearchPath": str(key_workspace / ".agent-data" / "config"), "Query": "OPENAI_API_KEY", "Mode": "content", "MatchPerLine": match_per_line}, context)
+  assert "agent-config.json" in result
+  assert ".api-keys.txt" not in result
+
+
+@pytest.mark.parametrize("match_per_line", [False, True])
+def test_unified_search_rg_skips_the_key_file(key_workspace, rg_context, monkeypatch, match_per_line):
+  monkeypatch.setattr(file_tools, "_search_content_python", _no_python_fallback)
+  result = execute_search({"SearchPath": str(key_workspace / ".agent-data" / "config"), "Query": "OPENAI_API_KEY", "Mode": "content", "MatchPerLine": match_per_line}, rg_context)
+  assert "agent-config.json" in result
+  assert ".api-keys.txt" not in result

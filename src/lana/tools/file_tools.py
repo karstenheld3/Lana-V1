@@ -7,6 +7,7 @@ MAX_LINE_CHARS = 2000
 FIND_RESULT_CAP = 50
 GREP_LINE_CAP = 200
 PATH_HINT_SIBLINGS = 5
+PROTECTED_SEARCH_FILE_NAMES = (".api-keys.txt",)  # LANAAUDIT RV-004: never returned by a content search
 
 
 def path_not_found_hint(target: Path) -> str:
@@ -38,6 +39,12 @@ def is_inside_ignored_directory(path: Path, base: Path) -> bool:
   except ValueError:
     relative_parts = path.parts
   return any(part in IGNORED_DIRECTORIES or part.endswith(".egg-info") for part in relative_parts[:-1] if part)
+
+
+# LANAAUDIT RV-004: the API key file is never returned by a content search
+# (the .agent-data directory rule does not cover a search rooted inside the config folder)
+def is_protected_search_file(path: Path) -> bool:
+  return path.name.casefold() in PROTECTED_SEARCH_FILE_NAMES
 
 
 def normalize(path: str | Path) -> str:
@@ -103,6 +110,11 @@ def _rg_common_flags() -> list[str]:
   flags.extend(arg for name in IGNORED_DIRECTORIES for arg in ("-g", f"!{name}/"))
   return flags
 
+
+# LANAAUDIT RV-004: glob excludes that keep the API key file out of every content search
+def _rg_protected_excludes() -> list[str]:
+  return [arg for name in PROTECTED_SEARCH_FILE_NAMES for arg in ("-g", f"!{name}")]
+
 # ----------------------------------------- END: ripgrep integration -----------------------------------------------------------
 
 
@@ -117,6 +129,7 @@ def _grep_rg(rg: str, args: dict) -> str:
   # skip huge files, search hidden files, suppress file-open errors
   cmd = [rg, "--color=never", "--max-filesize=10M"]
   cmd.extend(_rg_common_flags())
+  cmd.extend(_rg_protected_excludes())
   if args.get("CaseSensitive"): cmd.append("--case-sensitive")
   else: cmd.append("--smart-case")
   if args.get("FixedStrings"): cmd.append("--fixed-strings")
@@ -167,6 +180,7 @@ def _grep_python(base: Path, args: dict) -> str:
   includes = args.get("Includes", [])
   output, total_lines, truncated = [], 0, False
   for candidate in _walk_files(base, includes):
+    if is_protected_search_file(candidate): continue
     try:
       text = candidate.read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -328,6 +342,7 @@ def _search_content_rg(rg: str, query: str, base: str, args: dict) -> str:
   """Unified content search via rg: --no-ignore --hidden, hardcoded excludes, smart-case."""
   cmd = [rg, "--color=never", "--no-ignore", "--max-filesize=10M"]
   cmd.extend(_rg_common_flags())
+  cmd.extend(_rg_protected_excludes())
   if args.get("CaseSensitive"): cmd.append("--case-sensitive")
   else: cmd.append("--smart-case")
   if args.get("FixedStrings"): cmd.append("--fixed-strings")
@@ -376,6 +391,7 @@ def _search_content_python(base: Path, query: str, args: dict) -> str:
   max_depth = args.get("MaxDepth")
   output, total, truncated = [], 0, False
   for candidate in _walk_files_depth(base, includes, max_depth):
+    if is_protected_search_file(candidate): continue
     try:
       text = candidate.read_text(encoding="utf-8", errors="replace")
     except OSError:
