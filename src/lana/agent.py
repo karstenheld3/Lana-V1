@@ -148,8 +148,9 @@ class Agent:
     self.final_text = ""
     # _approve_all is session-scoped: once the user answers "a", it stays active for the entire session
     content, workflow_name = expand_slash_command(user_input, self.prompt_system)  # UnknownWorkflowError propagates (EC-05)
-    yield self.emit(UserMessage(content=user_input, expanded_workflow=workflow_name))
-    self.messages.append(self.build_user_message(content))
+    user_message = self.build_user_message(content)
+    yield self.emit(UserMessage(content=user_input, expanded_workflow=workflow_name, wire_content=user_message.content))  # RV-003: persist what the provider receives
+    self.messages.append(user_message)
     role = self.app.roles["generator"]
     adapter = get_adapter(role, self.app)
     tool_definitions = self.tool_definitions or self.registry.definition_list()

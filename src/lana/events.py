@@ -27,8 +27,9 @@ class SessionStarted(EventBase):
 
 class UserMessage(EventBase):
   type: Literal["user_message"] = "user_message"
-  content: str
+  content: str  # raw user input, kept for display
   expanded_workflow: Optional[str] = None
+  wire_content: Optional[str] = None  # exact content of the Message sent to the provider (RV-003); None in legacy JSONL
 
 
 class TurnStarted(EventBase):
