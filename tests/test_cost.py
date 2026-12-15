@@ -59,3 +59,31 @@ def test_tc54_zero_usage_returns_zero(workspace):
   assert tracker.record("generator", zero) == 0.0
   assert tracker.by_role["generator"].cost_usd == 0.0
   assert tracker.by_role["generator"].priced is True
+
+
+# RV-006: cache writes are charged once, at the write rate (Anthropic 5m TTL = 1.25x base input)
+def test_cache_write_only_uses_write_multiplier(workspace):
+  tracker = make_tracker(workspace)
+  tracker.app.pricing["anthropic"]["claude-sonnet-4-5-20250929"].pop("cache_write_per_1m")
+  usage = Usage(input_tokens=1000000, cache_write_tokens=1000000)
+  assert tracker.turn_cost("generator", usage) == round(1000000 * 3.00 * 1.25 / 1e6, 6) == 3.75
+
+
+def test_cache_write_uses_explicit_rate(workspace):
+  tracker = make_tracker(workspace)
+  tracker.app.pricing["anthropic"]["claude-sonnet-4-5-20250929"]["cache_write_per_1m"] = 4.50
+  usage = Usage(input_tokens=1000000, cache_write_tokens=1000000)
+  assert tracker.turn_cost("generator", usage) == 4.50
+
+
+def test_mixed_usage_sums_each_category_once(workspace):
+  tracker = make_tracker(workspace)
+  usage = Usage(input_tokens=35000, cache_read_tokens=20000, cache_write_tokens=5000, output_tokens=400)
+  expected = round((10000 * 3.00 + 20000 * 0.30 + 5000 * 3.75 + 400 * 15.00) / 1e6, 6)
+  assert tracker.turn_cost("generator", usage) == expected
+
+
+def test_openai_usage_cost_unchanged(workspace):
+  tracker = make_tracker(workspace)
+  usage = Usage(input_tokens=1000, cache_read_tokens=200, output_tokens=100)
+  assert tracker.turn_cost("summarizer", usage) == round((800 * 0.40 + 200 * 0.10 + 100 * 1.60) / 1e6, 6)

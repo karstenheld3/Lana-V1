@@ -1,12 +1,17 @@
 """Cost engine: pricing lookup, per-turn cost, per-role session totals (LANAAGNT-FR-09, IS-16).
 
-Usage normalization contract: input_tokens INCLUDES cache-read tokens (adapters normalize);
-cost = (input - cache_read) x input_rate + cache_read x cached_rate + output x output_rate, rates per 1M.
+Usage normalization contract: input_tokens INCLUDES cache-read and cache-write tokens (adapters normalize);
+cost = (input - cache_read - cache_write) x input_rate + cache_read x cached_rate
+       + cache_write x write_rate + output x output_rate, rates per 1M.
+write_rate = cache_write_per_1m when the pricing entry has it, else input_rate x CACHE_WRITE_MULTIPLIER.
 """
 from dataclasses import dataclass, field
 from typing import Optional
 from lana.config import AppConfig
 from lana.models import Usage
+
+# LANAAUDIT RV-006: Anthropic 5-minute cache write costs 125% of the base input price (ANTAPI-IN14 "Key Facts")
+CACHE_WRITE_MULTIPLIER = 1.25
 
 
 @dataclass
@@ -31,10 +36,11 @@ class CostTracker:
   def turn_cost(self, role_name: str, usage: Usage) -> Optional[float]:
     rates = self.rates(role_name)
     if rates is None: return None
-    plain_input = max(usage.input_tokens - usage.cache_read_tokens, 0)
+    plain_input = max(usage.input_tokens - usage.cache_read_tokens - usage.cache_write_tokens, 0)
     cost = plain_input * rates.get("input_per_1m", 0.0) / 1e6
     cost += usage.cache_read_tokens * rates.get("cached_per_1m", rates.get("input_per_1m", 0.0)) / 1e6
-    cost += usage.cache_write_tokens * rates.get("cache_write_per_1m", 0.0) / 1e6
+    write_rate = rates.get("cache_write_per_1m", rates.get("input_per_1m", 0.0) * CACHE_WRITE_MULTIPLIER)
+    cost += usage.cache_write_tokens * write_rate / 1e6
     cost += usage.output_tokens * rates.get("output_per_1m", 0.0) / 1e6
     return round(cost, 6)
 
