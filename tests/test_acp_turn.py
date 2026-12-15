@@ -243,6 +243,56 @@ def test_tc26_allow_always_memory(make_client):
   assert len(updates) == 2 and all(update["status"] == "completed" for update in updates)
 
 
+# LANAAUDIT RV-002: allow-always on one command does not cover a different command with the same first word
+def test_allow_always_does_not_cover_a_different_command(make_client):
+  calls = [{"name": "run_command", "args": {"CommandLine": "git status"}},
+           {"name": "run_command", "args": {"CommandLine": "git push --force origin main"}}]
+  client = make_client([{"text": "Run.", "tool_calls": calls}, {"text": "Done."}])
+  client.auto_responders["session/request_permission"] = lambda params: {"outcome": {"outcome": "selected", "optionId": "allow-always"}}
+  client.handshake()
+  session_id, _ = client.session_new()
+  _, collected = client.request("session/prompt", prompt_params(client, session_id))
+  permission_requests = [m for m in collected if m.get("method") == "session/request_permission"]
+  assert len(permission_requests) == 2  # the second command is not covered by the first decision
+
+
+# LANAAUDIT RV-002: same first word, different command, neither denylisted - only the key can separate them
+def test_allow_always_memory_key_is_the_full_command(make_client):
+  calls = [{"name": "run_command", "args": {"CommandLine": "Write-Output one"}},
+           {"name": "run_command", "args": {"CommandLine": "Write-Output two"}}]
+  client = make_client([{"text": "Run.", "tool_calls": calls}, {"text": "Done."}])
+  client.auto_responders["session/request_permission"] = lambda params: {"outcome": {"outcome": "selected", "optionId": "allow-always"}}
+  client.handshake()
+  session_id, _ = client.session_new()
+  _, collected = client.request("session/prompt", prompt_params(client, session_id))
+  permission_requests = [m for m in collected if m.get("method") == "session/request_permission"]
+  assert len(permission_requests) == 2
+
+
+# LANAAUDIT RV-002: the identical command is still remembered (EC-12 stays intact)
+def test_allow_always_covers_the_identical_command(make_client):
+  call = {"name": "run_command", "args": {"CommandLine": "git status"}}
+  client = make_client([{"text": "Run.", "tool_calls": [call, call]}, {"text": "Done."}])
+  client.auto_responders["session/request_permission"] = lambda params: {"outcome": {"outcome": "selected", "optionId": "allow-always"}}
+  client.handshake()
+  session_id, _ = client.session_new()
+  _, collected = client.request("session/prompt", prompt_params(client, session_id))
+  permission_requests = [m for m in collected if m.get("method") == "session/request_permission"]
+  assert len(permission_requests) == 1
+
+
+# LANAAUDIT RV-002: a denylisted command is never remembered, so the identical command asks again
+def test_allow_always_never_covers_a_denylisted_command(make_client):
+  call = {"name": "run_command", "args": {"CommandLine": "Remove-Item missing.txt"}}
+  client = make_client([{"text": "Run.", "tool_calls": [call, call]}, {"text": "Done."}])
+  client.auto_responders["session/request_permission"] = lambda params: {"outcome": {"outcome": "selected", "optionId": "allow-always"}}
+  client.handshake()
+  session_id, _ = client.session_new()
+  _, collected = client.request("session/prompt", prompt_params(client, session_id))
+  permission_requests = [m for m in collected if m.get("method") == "session/request_permission"]
+  assert len(permission_requests) == 2
+
+
 # TC-27: ask_user_question with elicitation.form -> elicitation/create; accepted value becomes the tool result
 def test_tc27_elicitation_round_trip(make_client):
   question = {"name": "ask_user_question", "args": {"question": "Pick a color", "options": [{"label": "red", "description": "r"}, {"label": "blue", "description": "b"}], "allowMultiple": False}}

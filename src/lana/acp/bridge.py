@@ -5,6 +5,7 @@ while the stdin read loop keeps processing - cancellation resolves their pending
 """
 from lana.acp import log
 from lana.acp.jsonrpc import ClientErrorResponse, RoundTripCancelled
+from lana.safety import matches_denylist
 
 PERMISSION_OPTIONS = [
   {"optionId": "allow-once", "name": "Allow once", "kind": "allow_once"},
@@ -22,26 +23,36 @@ NO_ELICITATION_FALLBACK = "Client does not support structured questions - ask in
 class PermissionBroker:
   """Implements the Agent's approve/continue callbacks via session/request_permission (FR-08)."""
 
-  def __init__(self, connection, session_id: str):
+  def __init__(self, connection, session_id: str, denylist: list[str] | None = None):
     self.connection = connection
     self.session_id = session_id
     self.current_tool_call_id = "unknown"       # server updates on every tool_call_requested event
-    self.always: dict[tuple, bool] = {}         # (action, first detail token) -> remembered decision, session lifetime
+    self.denylist = list(denylist or [])        # LANAAUDIT RV-002: a denylisted command is never remembered
+    self.always: dict[tuple, bool] = {}         # (action, full command) -> remembered decision, session lifetime
     self.continue_counter = 0
+
+  # LANAAUDIT RV-002: the detail without its ' (cwd: ...)' suffix, whitespace-normalized
+  @staticmethod
+  def command_of(detail: str) -> str:
+    command, separator, _ = detail.rpartition(" (cwd: ")
+    if not separator: command = detail
+    return " ".join(command.split())
 
   @staticmethod
   def memory_key(action: str, detail: str) -> tuple:
-    return (action, (detail.split() or [""])[0])
+    return (action, PermissionBroker.command_of(detail))
 
   async def approve(self, action: str, detail: str) -> bool:
+    command = self.command_of(detail)
+    denylisted = action == "run_command" and matches_denylist(command, self.denylist)
     key = self.memory_key(action, detail)
-    if key in self.always:
+    if not denylisted and key in self.always:
       log(f"  request_permission skipped - remembered '{'allow' if self.always[key] else 'reject'}-always' for {key}.")  # EC-12
       return self.always[key]
     outcome = await self.request_outcome(self.current_tool_call_id, PERMISSION_OPTIONS)
     option = outcome.get("optionId", "") if outcome.get("outcome") == "selected" else ""
     approved = option.startswith("allow")
-    if option in ("allow-always", "reject-always"): self.always[key] = approved
+    if option in ("allow-always", "reject-always") and not denylisted: self.always[key] = approved  # LANAAUDIT RV-002
     log(f"  request_permission {self.current_tool_call_id} ({action}) -> {option or 'cancelled'}.")
     return approved
 

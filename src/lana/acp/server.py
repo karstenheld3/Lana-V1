@@ -196,7 +196,7 @@ class AcpServer:
 
   # Wire the ACP brokers into the Agent's callback seam (IS-06/07/08)
   def make_acp_session(self, session_id: str, agent, cost_tracker, prompt_system, app) -> AcpSession:
-    broker = PermissionBroker(self.connection, session_id)
+    broker = PermissionBroker(self.connection, session_id, app.lana.command_denylist)
     elicitation = ElicitationBroker(self.connection, session_id, self.elicitation_form)
     agent.approve_callback = broker.approve
     agent.continue_callback = broker.ask_continue
