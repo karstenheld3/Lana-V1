@@ -2,15 +2,15 @@
 
 License: GNU Affero General Public License v3.0 (AGPL-3.0) - see LICENSE.
 
-Lana is an ACP-compatible AI agent that runs in your terminal. You type requests, Lana reads your files, writes code, runs commands, and manages work sessions -- powered by OpenAI or Anthropic models.
+Lana is an ACP-compatible AI agent that runs in your terminal. You type requests, Lana reads your files, writes code, runs commands, and manages work sessions -- powered by OpenAI, Anthropic, or Z.AI models.
 
-Lana uses a **prompt system** called [IPPS](https://github.com/karstenheld3/IPPS) (rules, workflows, skills) that defines how it behaves: coding conventions to follow, workflows like `/prime` (load project context) or `/commit` (create git commits), and skills for specialized tasks. The prompt system ships with this project in the `.agent/` folder.
+Lana uses a **prompt system** called IPPS (rules, workflows, skills) that defines how it behaves: coding conventions to follow, workflows like `/prime` (load project context) or `/commit` (create git commits), and skills for specialized tasks. The prompt system ships with this project in the `.agent/` folder.
 
 ## Get Started
 
-**Requirements**: Windows x64, an API key from [OpenAI](https://platform.openai.com/api-keys) or [Anthropic](https://console.anthropic.com/settings/keys).
+**Requirements**: Windows x64 and an API key for every provider your configured models use. The shipped defaults need **Z.AI** (generator) and **OpenAI** (summarizer, web search) -- see [Choosing Models](#choosing-models) to run on a single provider.
 
-1. Download `lana.exe` from the [latest release](https://github.com/karstenheld3/Lana/releases/latest)
+1. Download `lana.exe` from the [latest release](https://github.com/karstenheld3/Lana-V1/releases/latest)
 2. Open a terminal in the folder where you downloaded it
 3. Run it:
 
@@ -18,25 +18,26 @@ Lana uses a **prompt system** called [IPPS](https://github.com/karstenheld3/IPPS
 .\lana.exe
 ```
 
-4. On first launch, Lana creates `.agent-data/config/.api-keys.txt` next to the exe. Open it and add your key:
+4. On first launch, Lana creates `.agent-data/config/.api-keys.txt` next to the exe. Open it and add the keys your models need:
 
 ```
+ZAI_API_KEY=...
 OPENAI_API_KEY=sk-...
 ANTHROPIC_API_KEY=sk-ant-...
 ```
 
 5. Run `.\lana.exe` again -- you're ready to go.
 
-The first launch takes 1-5 minutes because Lana extracts its embedded Python and installs dependencies from PyPI (needs internet). After that, startup takes ~1.3 seconds.
+The first launch takes 1-5 minutes because Lana extracts its embedded Python and installs dependencies from PyPI (needs internet).
 
 ### Choosing Models
 
-Lana ships with sensible defaults -- it just works. If you want to change models, edit `.agent-data/config/agent-config.json`:
+Lana ships with working defaults. To change models, edit `.agent-data/config/agent-config.json`:
 
 ```json
 {
   "roles": {
-    "generator":  { "model_id": "claude-sonnet-4-5-20250929", "effort": "medium" },
+    "generator":  { "model_id": "glm-5.2", "effort": "high" },
     "summarizer": { "model_id": "gpt-4.1-mini", "effort": "low" },
     "websearch":  { "model_id": "gpt-4.1-mini", "effort": "low" }
   }
@@ -49,12 +50,15 @@ Lana ships with sensible defaults -- it just works. If you want to change models
 
 **Effort** controls how much the model thinks before responding: `low` (fast, cheap), `medium` (balanced), `high` (thorough, expensive). Some models also support `none` or `xhigh`.
 
-**Available models** (you need an API key for the matching provider):
+**Available models** -- only ids marked `enabled: true` in `.agent-data/config/model-registry.json` can be selected; any other id fails at startup. You need an API key for the matching provider:
 
-- **Anthropic**: `claude-sonnet-4-5-20250929` (recommended), `claude-sonnet-4-6`, `claude-haiku-4-5-20251001` (cheap), `claude-opus-4-5-20251101` (premium)
-- **OpenAI**: `gpt-5.6-terra`, `gpt-5.6-luna`, `gpt-5.5`, `gpt-4.1`, `gpt-4.1-mini` (cheap)
+- **OpenAI**: `gpt-6.3-astra`, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna`, `gpt-5.5`, `gpt-5.4`, `gpt-5.2`, `gpt-4.1-mini` (deprecated by OpenAI)
+- **Anthropic**: `claude-fable-5-2`, `claude-opus-4-5-20251101`, `claude-haiku-4-5-20251001`
+- **Z.AI**: `glm-5.4`, `glm-5.3`, `glm-5.3-flash`, `glm-5.2`, `glm-5.1`, `glm-5`, `glm-4.7`, `glm-4.6`, `glm-4.5`
 
 You can mix providers -- e.g., Anthropic for the generator and OpenAI for the summarizer. You'll need both API keys in that case.
+
+To run on a single provider, point all three roles at models from that provider. For example, setting `generator`, `summarizer`, and `websearch` all to `gpt-5.6-luna` needs only `OPENAI_API_KEY`.
 
 > **Tip**: Add the folder containing `lana.exe` to your `PATH` so you can run `lana` from anywhere.
 
@@ -65,7 +69,7 @@ You can mix providers -- e.g., Anthropic for the generator and OpenAI for the su
 ## Prerequisites
 
 - **Windows x64** -- Lana currently targets Windows only (shell commands, binary distribution, path handling)
-- **An API key** for at least one provider: [OpenAI](https://platform.openai.com/api-keys) or [Anthropic](https://console.anthropic.com/settings/keys)
+- **An API key** for every provider your configured models use: [OpenAI](https://platform.openai.com/api-keys), [Anthropic](https://console.anthropic.com/settings/keys), or Z.AI
 
 Python 3.12+ and Rust toolchain are auto-installed by `InstallBuildTools.bat` if missing (via winget).
 
@@ -85,6 +89,7 @@ test.bat
 On first run, Lana creates `.agent-data/config/.api-keys.txt` (and `.agent-data/config/agent-config.json`, `.agent-data/`). Open the key file and uncomment your provider(s):
 
 ```
+ZAI_API_KEY=...
 OPENAI_API_KEY=sk-...
 ANTHROPIC_API_KEY=sk-ant-...
 ```
@@ -105,7 +110,7 @@ Once running, you interact by typing at the `>` prompt:
 - **`/cost`** -- show API spend for the current session
 - **`/exit`** or **Ctrl+C** -- stop
 
-Lana has 16 built-in tools: read/write/edit files, run shell commands, search code, manage todos, do web research, and more. Every destructive action (file writes, command execution) requires your approval in `manual` mode. Lana automatically manages context length via checkpoint compaction -- long sessions work without manual intervention.
+Lana has 15 built-in tools: read/write/edit files, run shell commands, search code, manage todos, do web research, and more. In `manual` mode every shell command and every URL read needs your approval, and file writes outside the workspace always ask; edits inside the workspace run without a prompt. Lana automatically manages context length via checkpoint compaction -- long sessions work without manual intervention.
 
 ## Configuration
 
@@ -114,21 +119,24 @@ Lana has 16 built-in tools: read/write/edit files, run shell commands, search co
 - **`roles`** -- which model handles each task (generation, summarization, web search)
 - **`agent_folder`** -- path to the prompt system (default: `.agent/`)
 - **`execution_policy`** -- safety level for tool execution:
-  - `manual` (default) -- every file write and command needs your approval
-  - `auto` -- safe operations run automatically, destructive ones still ask
-  - `turbo` -- everything runs automatically (use only in trusted workspaces)
-- **`command_denylist`** -- commands that are always blocked (e.g. `rm`, `del`, `format`)
+  - `manual` (default) -- every shell command needs your approval
+  - `auto` -- commands the model marks `SafeToAutoRun` run automatically, the rest ask
+  - `turbo` -- every command runs automatically (use only in trusted workspaces)
+  - Under all three policies a denylist match and a shell-wrapper invocation (`pwsh -Command`, `cmd /c`, ...) always ask
+- **`command_denylist`** -- commands that always require approval and never run automatically (e.g. `rm`, `del`, `format`)
 
-**API keys** resolve in order: environment variables (`OPENAI_API_KEY` / `ANTHROPIC_API_KEY`) first, then `.agent-data/config/.api-keys.txt`. The key file is recommended (see Quick Start).
+**API keys** resolve in order: environment variables (`OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `ZAI_API_KEY`) first, then `.agent-data/config/.api-keys.txt`. The key file is recommended (see Quick Start).
 
 ## Project Structure
 
 ```
-.agent/              # prompt system (rules, workflows, skills) -- shipped with project
-.agent-data/         # runtime data (sessions, debug logs, config) -- gitignored (config/ unignored)
+.agent/             # prompt system (rules, workflows, skills) -- shipped with project
+.agent-data/        # runtime data (sessions, debug logs, config) -- gitignored (config/ unignored)
+.agent-tools/       # agent infrastructure binaries (rg.exe) -- bundled into the exe
 src/lana/           # source code
 tests/              # test suite
-rules/             # specifications and implementation plans
+docs/               # product documentation (prompt file format, release notes)
+dist/               # build output (lana-{version}-win-x64.exe, SHA256SUMS.txt)
 ```
 
 ## CLI Reference
@@ -149,13 +157,13 @@ lana --prompt-file PROMPTS.md           # headless: run a queue of prompts in on
 
 **Exit codes** (headless mode): 0 = completed, 2 = config error, 3 = provider/API failure, 4 = stopped without completion.
 
-See [Prompt Queue File Format](docs/PROMPT_FILE_FORMAT.md) for the `--prompt-file` input format and [Standard Operating Procedures](_SOPS.md) for versioning, building, and releasing.
+See [Prompt Queue File Format](docs/PROMPT_FILE_FORMAT.md) for the `--prompt-file` input format.
 
 ## Tests
 
 ```powershell
-pytest                      # offline suite (~280 tests, no API keys needed)
-pytest -m live              # live smoke tests (requires API keys, budget-capped)
+test.bat                    # offline suite (369 tests, no API keys needed)
+test.bat -m live            # live smoke tests (requires API keys, budget-capped)
 ```
 
 ## Distribution (Windows x64 Binary)
@@ -174,7 +182,7 @@ Then run `/project-release` to create release notes, tag the repo, and publish a
 
 - **Build requirements**: Rust toolchain + MSVC Build Tools (the script offers to install Rust), network access
 - **Two modes**: `lana.exe` (interactive CLI) and `lana.exe --acp` (ACP agent for IDEs)
-- **First run**: 1-5 minutes (extracts embedded Python, installs dependencies from PyPI -- requires network); subsequent starts take ~1.3 seconds
+- **First run**: 1-5 minutes (extracts embedded Python, installs dependencies from PyPI -- requires network)
 - **Interrupted first run**: local cache is broken -- fix with `lana.exe self restore` or delete `%LOCALAPPDATA%\pyapp\data\lana\`
 - **Updates**: replace the `lana.exe` file
 - **Code signing**: set `LANA_SIGN_THUMBPRINT` to an installed certificate thumbprint before running `build.bat`
@@ -195,7 +203,7 @@ Lana can run as an ACP agent inside [Devin Desktop](https://devin.ai/download) (
       "id": "lana",
       "name": "Lana",
       "version": "1.1.0",
-      "description": "CLI agent running IPPS prompt system on OpenAI/Anthropic backends",
+      "description": "CLI agent running IPPS prompt system on OpenAI/Anthropic/Z.AI backends",
       "authors": ["Karsten Held"],
       "license": "AGPL-3.0",
       "distribution": {
@@ -221,16 +229,15 @@ Lana can run as an ACP agent inside [Devin Desktop](https://devin.ai/download) (
 - `cmd` must be an absolute path to the `.exe` binary -- Devin Desktop does not download from `archive` URLs and cannot spawn `.bat` files
 - To open the debug console alongside ACP, add `"--debug-console"` before `"--acp"` in the `args` array
 - Configure API keys for Lana via the `...` button next to the agent in the Agents tab, or place keys in `.agent-data/config/.api-keys.txt` relative to the workspace
-- See [SOP 7](_SOPS.md#sop-7-register-lana-as-acp-agent) for the full step-by-step procedure and troubleshooting
 
 ## Specifications
 
-11 component-aligned spec triplets (SPEC + IMPL + TEST each) in `rules/`:
+11 component-aligned spec triplets (SPEC + IMPL + TEST each) live in the development repository under `specs/`:
 
 - **01-ProductOverview** [LANAAGNT] -- product vision, domain model, NFRs, architectural constraints
 - **02-AgentCore** [LANACORE] -- turn loop, session persistence, compaction, command safety
 - **03-PromptAndConfig** [LANAPRCF] -- configuration loading, prompt system, system prompt assembly
-- **04-Providers** [LANAPRVD] -- OpenAI and Anthropic adapter layer
+- **04-Providers** [LANAPRVD] -- OpenAI, Anthropic, and Z.AI adapter layer
 - **05-Tools** [LANATOOL] -- tool set, edit enforcement, web research, trajectory search
 - **06-CLI** [LANACLI] -- CLI frontend, headless mode, prompt queue, cost tracking, zero-setup
 - **07-ACP** [LANAACPB] -- ACP v1 protocol frontend for IDE integration
