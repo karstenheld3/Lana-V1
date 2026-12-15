@@ -51,6 +51,32 @@ def test_tc10_oversized_rule_truncated(tmp_path):
   assert len(content) == 6000 + len("\n<truncated 3000 chars>")
 
 
+# RV-010: a truncated rule warns once, naming the file, its original size, and the limit
+def test_truncated_rule_warns_once(tmp_path):
+  body = "line of text\n" * 1000
+  base = write_prompt_system(tmp_path / "ps", rules={"big.md": body})
+  system = load_prompt_systems([base], rule_block_max_chars=6000)
+  truncation_warnings = [warning for warning in system.warnings if "big.md" in warning and "truncated" in warning]
+  assert len(truncation_warnings) == 1
+  assert str(len(body.strip())) in truncation_warnings[0] and "6000" in truncation_warnings[0]
+
+
+def test_truncation_cuts_at_line_break(tmp_path):
+  body = "line of text\n" * 1000
+  base = write_prompt_system(tmp_path / "ps", rules={"big.md": body})
+  system = load_prompt_systems([base], rule_block_max_chars=6000)
+  kept, marker = system.rules[0].content.split("\n<truncated ", 1)
+  assert kept.endswith("line of text") and len(kept) <= 6000
+  assert kept.count("\n") == kept.count("line of text") - 1
+  assert marker.endswith(" chars>")
+
+
+def test_rule_within_limit_does_not_warn(tmp_path):
+  base = write_prompt_system(tmp_path / "ps", rules={"small.md": "short body"})
+  system = load_prompt_systems([base], rule_block_max_chars=6000)
+  assert not any("truncated" in warning for warning in system.warnings)
+
+
 # TC-11: two paths, colliding workflow name -> later path wins
 def test_tc11_later_path_wins(tmp_path):
   first = write_prompt_system(tmp_path / "first", workflows={"deploy": "---\ndescription: First deploy\n---\nfirst body"})

@@ -78,11 +78,13 @@ def parse_frontmatter(text: str, source_name: str) -> tuple[dict, str, Optional[
 
 # ----------------------------------------- START: Loading --------------------------------------------------------------------
 
-# Truncate rule body at limit with marker (EC-03)
+# Truncate rule body at limit with marker (EC-03); the cut ends at the last line break at or before the limit
 def truncate_block(content: str, max_chars: int) -> str:
   if len(content) <= max_chars: return content
-  removed = len(content) - max_chars
-  return content[:max_chars] + f"\n<truncated {removed} chars>"
+  cut = content[:max_chars]
+  line_break = cut.rfind("\n")
+  if line_break > 0: cut = cut[:line_break]
+  return cut + f"\n<truncated {len(content) - len(cut)} chars>"
 
 
 def load_rule(path: Path, max_chars: int, warnings: list[str]) -> RuleFile:
@@ -92,6 +94,7 @@ def load_rule(path: Path, max_chars: int, warnings: list[str]) -> RuleFile:
   if trigger is not None and trigger != "always_on": return RuleFile(filename=path.name, trigger=trigger, content="", skipped_reason="trigger")
   body = body.strip()
   if not body: return RuleFile(filename=path.name, trigger=trigger, content="", skipped_reason="empty")
+  if len(body) > max_chars: warnings.append(f"Rule '{path.name}' is {len(body)} chars and was truncated to the {max_chars}-char limit.")
   return RuleFile(filename=path.name, trigger=trigger, content=truncate_block(body, max_chars))
 
 
