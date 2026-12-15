@@ -20,7 +20,7 @@ def test_tc35_resume_skips_truncated_line(agent_factory, tmp_path):
   state = resume(agent.session.path)
   assert state.skipped_lines == 1
   assert [message.role for message in state.messages] == ["user", "assistant"]
-  assert state.messages[0].content == "first prompt" and state.messages[1].content == "reply one"
+  assert state.messages[0].content == agent.messages[0].content and state.messages[1].content == "reply one"  # RV-003: resumed content is the wire content
   assert state.usage_by_role["generator"].input_tokens == 500
 
 

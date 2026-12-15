@@ -88,3 +88,43 @@ def test_tc67_legacy_session_fallback(tmp_path):
   result = proc.run_piped("/exit\n", extra_args=["--resume", str(legacy)])
   assert result.returncode == 0, result.stdout + result.stderr
   assert "WARNING: legacy session file" in result.stdout
+
+
+def tool_call_ids(message):
+  retVal = []
+  for call in message.tool_calls: retVal.append(call.id)
+  return retVal
+
+
+# RV-003: resume yields the same message list the live agent held (role, content, tool call ids, tool_call_id)
+def test_resume_replays_the_sent_user_messages(agent_factory, tmp_path):
+  target_dir = str(tmp_path / "ws")
+  turns = [
+    {"text": "first reply", "tool_calls": [{"name": "list_dir", "args": {"DirectoryPath": target_dir}}]},
+    {"text": "after the tool"},
+    {"text": "plain reply"},
+  ]
+  agent = agent_factory(turns)
+  collect_events(agent, "/prime with extra args")
+  collect_events(agent, "plain prompt")
+  agent.session.close()
+  state = resume(agent.session.path)
+  assert len(state.messages) == len(agent.messages)
+  for index in range(len(agent.messages)):
+    live, resumed = agent.messages[index], state.messages[index]
+    assert resumed.role == live.role, index
+    assert resumed.content == live.content, index
+    assert tool_call_ids(resumed) == tool_call_ids(live), index
+    assert resumed.tool_call_id == live.tool_call_id, index
+
+
+# RV-003: a JSONL file written before wire_content still resumes with the recorded content
+def test_legacy_user_message_without_wire_content_keeps_content(tmp_path):
+  legacy = tmp_path / "legacy_no_wire.jsonl"
+  legacy.write_text('{"ts":"2026-01-01 00:00:00","type":"user_message","content":"old question"}\n'
+                    '{"ts":"2026-01-01 00:00:01","type":"turn_started","role":"generator"}\n'
+                    '{"ts":"2026-01-01 00:00:02","type":"text_delta","text":"old answer"}\n'
+                    '{"ts":"2026-01-01 00:00:03","type":"turn_finished","role":"generator","input_tokens":50,"output_tokens":5}\n', encoding="utf-8")
+  state = resume(legacy)
+  assert state.messages[0].role == "user" and state.messages[0].content == "old question"
+  assert state.messages[1].role == "assistant" and state.messages[1].content == "old answer"

@@ -73,7 +73,8 @@ class _Projector:
     kind = event.type
     if kind == "user_message":
       self.flush_assistant()
-      self.messages.append(Message(role="user", content=event.content))
+      content = event.wire_content if event.wire_content is not None else event.content  # RV-003: replay what the provider received
+      self.messages.append(Message(role="user", content=content))
       self.in_turn = False
     elif kind == "turn_started":
       self.flush_assistant()
