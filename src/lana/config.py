@@ -10,10 +10,11 @@ ENV_KEY_NAMES = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY", "
 PROVIDER_DISPLAY = {"openai": "OpenAI", "anthropic": "Anthropic", "zai": "Z.AI"}
 
 # Zero-setup default roles (FR-16, DD-02/DD-23): written to a missing DEFAULT config path at startup
+# LANAAUDIT DD-01: summarizer and websearch use the cheapest enabled, available, Responses-API OpenAI model (gpt-5.6-luna)
 DEFAULT_ROLES = {
   "generator": {"model_id": "glm-5.2", "effort": "high"},
-  "summarizer": {"model_id": "gpt-4.1-mini", "effort": "low"},
-  "websearch": {"model_id": "gpt-4.1-mini", "effort": "low"},
+  "summarizer": {"model_id": "gpt-5.6-luna", "effort": "low"},
+  "websearch": {"model_id": "gpt-5.6-luna", "effort": "low"},
 }
 
 # Key file template is code-generated, never copied from any workspace (LANADIST-DD-09)
@@ -42,7 +43,7 @@ class LanaConfig(BaseModel):
   roles: dict[str, RoleSpec]
   agent_folder: str = ".agent"
   data_dir: str = ".agent-data"
-  rule_block_max_chars: int = 6000
+  rule_block_max_chars: int = 12000  # LANAAUDIT DD-02: fits every always-on rule body
   max_tool_calls_per_prompt: int = 40
   auto_continue: bool = False
   tool_result_max_chars: int = 50000

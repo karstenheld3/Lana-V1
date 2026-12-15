@@ -88,7 +88,7 @@ def test_tc05_discovery_filters_enabled_available(selftest, tmp_path):
   registry["models"].append({"provider": "openai", "model_id": "gpt-4.1", "name": "GPT-4.1", "context_window": 1, "enabled": True, "status": "untested"})
   ctx = make_ctx(selftest, tmp_path, registry=registry)
   ids = [m["model_id"] for m in selftest.discover_models(ctx)]
-  assert ids == ["claude-sonnet-4-5-20250929", "gpt-4.1-mini", "gpt-5.5", "glm-5.2"]  # -pro disabled, untested excluded
+  assert ids == ["claude-sonnet-4-5-20250929", "gpt-4.1-mini", "gpt-5.5", "gpt-5.6-luna", "glm-5.2"]  # -pro disabled, untested excluded
 
 
 def test_tc06_no_prefix_match_excluded_with_warning(selftest, tmp_path, capsys):

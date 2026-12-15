@@ -1,8 +1,16 @@
 """TK-004: configuration loading and validation (IP01 TC-01..06)."""
 import json
+from pathlib import Path
 import pytest
-from lana.config import ConfigError, load_lana_config
+from lana.config import ConfigError, DEFAULT_ROLES, LanaConfig, load_lana_config
 from tests.conftest import write_config_dir
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SHIPPED_CONFIG_DIR = REPO_ROOT / ".agent-data" / "config"
+
+
+def shipped_json(name):
+  return json.loads((SHIPPED_CONFIG_DIR / name).read_text(encoding="utf-8"))
 
 
 # TC-01: valid config + registry -> roles resolved with provider params
@@ -122,3 +130,32 @@ def test_tc68_install_root_separation(tmp_path, clean_key_env):
   assert app.workspace == workspace_dir
   # config_dir is inside app_dir
   assert app.config_dir == install_dir / ".agent-data" / "config"
+
+
+# LANAAUDIT DD-01: every default role model resolves against the shipped registry, is enabled, and is not deprecated
+def test_default_roles_use_no_deprecated_model():
+  registry = shipped_json("model-registry.json")
+  models = {}
+  for model in registry["models"]: models[model["model_id"]] = model
+  prefixes = []
+  for entry in registry["model_id_startswith"]: prefixes.append(entry["prefix"])
+  for role_name, spec in DEFAULT_ROLES.items():
+    model_id = spec["model_id"]
+    assert model_id in models, f"role '{role_name}' model '{model_id}' is missing from the shipped registry"
+    assert models[model_id]["enabled"] is True, f"role '{role_name}' model '{model_id}' is disabled in the shipped registry"
+    assert models[model_id]["status"] != "deprecated", f"role '{role_name}' model '{model_id}' is deprecated in the shipped registry"
+    matched = False
+    for prefix in prefixes:
+      if model_id.startswith(prefix): matched = True; break
+    assert matched, f"role '{role_name}' model '{model_id}' matches no model_id_startswith prefix"
+
+
+# LANAAUDIT DD-01: the shipped config ships exactly the code defaults
+def test_shipped_agent_config_roles_equal_default_roles():
+  assert shipped_json("agent-config.json")["roles"] == DEFAULT_ROLES
+
+
+# LANAAUDIT DD-02: the rule block limit is 12000 in the code default and in the shipped config
+def test_rule_block_max_chars_is_12000():
+  assert LanaConfig.model_fields["rule_block_max_chars"].default == 12000
+  assert shipped_json("agent-config.json")["rule_block_max_chars"] == 12000
