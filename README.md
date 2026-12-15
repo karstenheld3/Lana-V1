@@ -79,10 +79,13 @@ Python 3.12+ and Rust toolchain are auto-installed by `InstallBuildTools.bat` if
 # 1. Install build tools + dependencies (Python, Rust, venv, packages)
 InstallBuildTools.bat
 
-# 2. Run
+# 2. Activate the virtual environment (puts `lana` on PATH for this shell)
+.venv\Scripts\activate
+
+# 3. Run
 lana
 
-# 3. Test
+# 4. Test
 test.bat
 ```
 
@@ -112,7 +115,7 @@ Once running, you interact by typing at the `>` prompt:
 
 Lana has 15 built-in tools: read/write/edit files, run shell commands, search code, manage todos, do web research, and more.
 
-**Approvals.** In `manual` mode every shell command and every URL read needs your approval, and writes outside the workspace always ask. File edits inside the workspace run without a prompt, except writes into Lana's config and rules folders, which always ask. A command that matches the denylist asks in every policy, in every segment of a compound command line, and is never covered by "approve all" or "Always allow". The guard targets accidental destructive commands, not adversarial input: `run_command` can still read any file the shell can read.
+**Approvals.** Every URL read needs your approval in every policy. In `manual` mode every shell command needs your approval too, and writes outside the workspace always ask. File edits inside the workspace run without a prompt, except writes into Lana's config and rules folders, which always ask. A command that matches the denylist asks in every policy, in every segment of a compound command line, and is never covered by "approve all" or "Always allow". The guard targets accidental destructive commands, not adversarial input: `run_command` can still read any file the shell can read.
 
 **Long sessions.** Lana compacts the conversation when the context reaches `compaction_threshold_fraction` of the generator's context window, capped by `compaction_threshold_max_tokens` (defaults 0.6 and 150000); both settings live in `agent-config.json`.
 

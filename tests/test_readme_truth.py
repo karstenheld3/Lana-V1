@@ -81,6 +81,12 @@ def test_readme_states_in_workspace_edit_rule():
   assert "config and rules" in prose, "README does not state that Lana's config and rules folders always ask"
 
 
+# URL reads ask in every policy (agent.approval_needed returns True unconditionally for read_url_content)
+def test_readme_states_url_read_approval():
+  prose = readme_prose()
+  assert "URL read" in prose and "in every policy" in prose, "README does not state that URL reads ask in every policy"
+
+
 # Resume and long-session text must match the wire replay and name the compaction setting
 def test_readme_states_resume_and_compaction():
   prose = readme_prose()

@@ -2,7 +2,8 @@
 import re
 import pytest
 from lana.acp.translator import TOOL_KINDS
-from lana.prompt import build_capability_notice
+from lana.loader import load_prompt_systems
+from lana.prompt import build_capability_notice, build_system_prompt
 from lana.tools import ToolContext, ToolError, ToolRegistry, cap_result
 from lana.tools.definitions import DESCRIPTION_TEMPLATES, UNIFIED_DESCRIPTION
 
@@ -82,3 +83,12 @@ def test_capability_notice_names_only_registered_tools(unified):
     assert not re.search(rf"\b{re.escape(name)}\b", notice), f"capability notice names unregistered tool '{name}'"
   expected_search_tool = "search" if unified else "grep_search"
   assert f"use {expected_search_tool} with targeted patterns instead" in notice
+
+
+# LANAAUDIT RV-014: the assembled system prompt carries the notice derived from the offered tools
+@pytest.mark.parametrize("unified", [False, True])
+def test_system_prompt_carries_derived_notice(unified, fake_system):
+  registry = ToolRegistry(os_name="windows", shell="pwsh", unified_file_search_tool=unified)
+  prompt = build_system_prompt(load_prompt_systems([fake_system]), {"os": "windows", "workspace": "e:/Dev/Sample"}, list(registry.definitions))
+  expected_search_tool = "search" if unified else "grep_search"
+  assert f"use {expected_search_tool} with targeted patterns instead" in prompt
