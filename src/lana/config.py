@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, Optional
 from pydantic import BaseModel, Field, ValidationError
-from lana.safety import DEFAULT_COMMAND_DENYLIST
+from lana.safety import default_command_denylist
 
 ENV_KEY_NAMES = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY", "zai": "ZAI_API_KEY"}
 PROVIDER_DISPLAY = {"openai": "OpenAI", "anthropic": "Anthropic", "zai": "Z.AI"}
@@ -51,7 +51,7 @@ class LanaConfig(BaseModel):
   workspace_tree_max_depth: int = 4
   workspace_tree_max_lines: int = 200
   execution_policy: Literal["manual", "auto", "turbo"] = "manual"
-  command_denylist: list[str] = Field(default_factory=lambda: list(DEFAULT_COMMAND_DENYLIST))
+  command_denylist: list[str] = Field(default_factory=default_command_denylist)
   unified_file_search_tool: bool = True  # feature flag: replace grep_search+find_by_name with single search tool
 
 

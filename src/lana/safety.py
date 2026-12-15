@@ -18,6 +18,11 @@ HARD_SEPARATORS = ("&&", "||", "|", "|&")
 DEFAULT_COMMAND_DENYLIST = ["rm", "del", "rmdir", "erase", "ri", "Remove-Item", "Move-Item", "format", "kill", "pkill", "Stop-Process", "shutdown", "git push --force"]
 
 
+# LANAAUDIT NEW-01: a fresh config gets its own copy, so a caller cannot mutate the shared constant
+def default_command_denylist() -> list[str]:
+  return list(DEFAULT_COMMAND_DENYLIST)
+
+
 @dataclass
 class Decision:
   action: str  # RUN | ASK
