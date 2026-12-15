@@ -1,7 +1,7 @@
 """TK-011: edit tools with ReadLedger gate (IP01 TC-19..22)."""
 import os, time
 import pytest
-from lana.tools import ToolContext, ToolError
+from lana.tools import ToolContext, ToolError, ToolRegistry
 from lana.tools.edit_tools import execute_edit, execute_multi_edit, execute_write_to_file
 from lana.tools.file_tools import execute_read_file
 
@@ -89,3 +89,38 @@ def test_tc53_self_edit_chain_after_write(tmp_path, context):
   execute_edit({"file_path": str(target), "old_string": "line1", "new_string": "LINE1"}, context)
   execute_edit({"file_path": str(target), "old_string": "line2", "new_string": "LINE2"}, context)
   assert target.read_text(encoding="utf-8") == "LINE1\nLINE2\n"
+
+
+# RV-009: edits keep the dominant line ending of the file
+def test_edit_keeps_crlf(tmp_path, context):
+  target = tmp_path / "crlf.txt"
+  target.write_bytes(b"alpha\r\nbeta\r\ngamma\r\n")
+  execute_read_file({"file_path": str(target)}, context)
+  execute_edit({"file_path": str(target), "old_string": "alpha\nbeta", "new_string": "ALPHA\nBETA"}, context)
+  assert target.read_bytes() == b"ALPHA\r\nBETA\r\ngamma\r\n"
+
+
+def test_edit_keeps_lf(tmp_path, context):
+  target = tmp_path / "lf.txt"
+  target.write_bytes(b"alpha\nbeta\ngamma\n")
+  execute_read_file({"file_path": str(target)}, context)
+  execute_edit({"file_path": str(target), "old_string": "alpha\nbeta", "new_string": "ALPHA\nBETA"}, context)
+  assert target.read_bytes() == b"ALPHA\nBETA\ngamma\n"
+
+
+def test_multi_edit_keeps_crlf(tmp_path, context):
+  target = tmp_path / "crlf_multi.txt"
+  target.write_bytes(b"alpha\r\nbeta\r\ngamma\r\n")
+  execute_read_file({"file_path": str(target)}, context)
+  edits = [{"old_string": "alpha", "new_string": "A"}, {"old_string": "beta", "new_string": "B"}]
+  execute_multi_edit({"file_path": str(target), "edits": edits}, context)
+  assert target.read_bytes() == b"A\r\nB\r\ngamma\r\n"
+
+
+# RV-015: property-level minItems is enforced through registry dispatch
+def test_multi_edit_rejects_empty_edits(tmp_path, context):
+  registry = ToolRegistry(os_name="windows", shell="pwsh")
+  registry.register("multi_edit", execute_multi_edit)
+  target = make_read_file(tmp_path, context)
+  with pytest.raises(ToolError) as error: registry.dispatch("multi_edit", {"file_path": str(target), "edits": []}, context)
+  assert "minItems" in str(error.value)

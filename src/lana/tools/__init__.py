@@ -42,14 +42,15 @@ def validate_args(args: dict, schema: dict, path: str = "") -> None:
     if expected is not None and not isinstance(value, expected): raise ToolError(f"parameter '{path}{key}' must be {spec['type']}, got {type(value).__name__}")
     if expected is int and isinstance(value, bool): raise ToolError(f"parameter '{path}{key}' must be integer, got bool")
     if "enum" in spec and value not in spec["enum"]: raise ToolError(f"parameter '{path}{key}' must be one of {spec['enum']}, got '{value}'")
-    if spec.get("type") == "array" and isinstance(spec.get("items"), dict):
-      item_spec = spec["items"]
-      for index, item in enumerate(value):
-        if item_spec.get("type") == "object" and isinstance(item, dict): validate_args(item, item_spec, path=f"{path}{key}[{index}].")
-        else:
-          item_expected = JSON_TYPE_CHECKS.get(item_spec.get("type", ""))
-          if item_expected is not None and not isinstance(item, item_expected): raise ToolError(f"parameter '{path}{key}[{index}]' must be {item_spec['type']}")
-  if schema.get("minItems") and isinstance(args, list) and len(args) < schema["minItems"]: raise ToolError(f"'{path}' requires at least {schema['minItems']} items")
+    if spec.get("type") == "array" and isinstance(value, list):
+      if spec.get("minItems") and len(value) < spec["minItems"]: raise ToolError(f"parameter '{path}{key}' requires at least {spec['minItems']} items (minItems)")
+      item_spec = spec.get("items")
+      if isinstance(item_spec, dict):
+        for index, item in enumerate(value):
+          if item_spec.get("type") == "object" and isinstance(item, dict): validate_args(item, item_spec, path=f"{path}{key}[{index}].")
+          else:
+            item_expected = JSON_TYPE_CHECKS.get(item_spec.get("type", ""))
+            if item_expected is not None and not isinstance(item, item_expected): raise ToolError(f"parameter '{path}{key}[{index}]' must be {item_spec['type']}")
 
 
 # Cap tool result at limit, tail-truncated with marker (EC-04, FR-04)
