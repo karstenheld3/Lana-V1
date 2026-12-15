@@ -171,6 +171,7 @@ class Agent:
       turn_started_at = time.perf_counter()
       first_delta_logged = False
       text_parts, thinking_blocks, tool_calls, usage = [], [], [], None
+      self._patch_orphaned_tool_results()  # RV-001: defensive invariant - no request leaves with an unpaired tool call
       try:
         async for delta in adapter.stream_turn(self.system_prompt, tool_definitions, self.messages, role):
           if not first_delta_logged and delta.kind in ("text", "thinking", "tool_call"):  # TTFT = first content delta (LANADEBG-FR-02)
@@ -233,6 +234,7 @@ class Agent:
           elif self.continue_callback and await _maybe_await(self.continue_callback(calls_this_prompt)): calls_this_prompt = 0
           else:
             self.stop_reason = "limit"
+            self._patch_orphaned_tool_results("Not executed: tool call limit reached.")  # RV-001: the rest of this batch never runs
             yield self.emit(finished)
             yield self.emit(ErrorEvent(message=f"tool call limit reached ({self.app.lana.max_tool_calls_per_prompt} calls) - continue by sending a new prompt or set auto_continue"))
             return
@@ -265,13 +267,13 @@ class Agent:
     self.messages.append(Message(role="user", content=f"<cancellation_note>{note}</cancellation_note>"))
     return note
 
-  # BG-0001: synthesize error tool_results for tool_use IDs that never got a result (cancellation mid-dispatch)
-  def _patch_orphaned_tool_results(self):
+  # BG-0001: synthesize error tool_results for tool_use IDs that never got a result (cancellation mid-dispatch, limit exit)
+  def _patch_orphaned_tool_results(self, content: str = "Tool execution cancelled."):
     for i in range(len(self.messages) - 1, -1, -1):
       msg = self.messages[i]
       if msg.role == "assistant" and msg.tool_calls:
         present = {self.messages[j].tool_call_id for j in range(i + 1, len(self.messages)) if self.messages[j].role == "tool"}
         for call in msg.tool_calls:
           if call.id not in present:
-            self.messages.append(Message(role="tool", content="Tool execution cancelled.", tool_call_id=call.id))
+            self.messages.append(Message(role="tool", content=content, tool_call_id=call.id))
         break
