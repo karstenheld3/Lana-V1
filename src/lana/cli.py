@@ -237,7 +237,9 @@ def stop_reason_to_exit_code(stop_reason: str | None) -> int:
   return EXIT_OK
 
 
-def run_headless(agent: Agent, cost_tracker: CostTracker, prompt: str, output_format: str) -> int:
+# _loop: persistent loop from run_headless_queue(); None = single prompt, asyncio.run() per call.
+# cleanup: the queue cleans up once after its last or aborting step (RV-008); single-prompt headless always cleans up.
+def run_headless(agent: Agent, cost_tracker: CostTracker, prompt: str, output_format: str, *, _loop: asyncio.AbstractEventLoop | None = None, cleanup: bool = True) -> int:
   jsonl_output = output_format == "jsonl"
   command = prompt.strip().split()[0].lstrip("/") if prompt.strip().startswith("/") else ""
   if command in BUILTIN_COMMANDS:  # built-ins never reach the Generator (FR-05), headless included
@@ -246,16 +248,16 @@ def run_headless(agent: Agent, cost_tracker: CostTracker, prompt: str, output_fo
     return EXIT_OK
   renderer = None if jsonl_output else Renderer(cost_tracker=cost_tracker, policy=agent.app.lana.execution_policy, show_thinking=agent.app.show_thinking)
   try:
-    stop_reason = run_one_prompt(agent, renderer, prompt, jsonl_output)
+    stop_reason = run_one_prompt(agent, renderer, prompt, jsonl_output, _loop=_loop)
   except UnknownWorkflowError as error:
     print(str(error), file=sys.stderr if jsonl_output else sys.stdout)
     return EXIT_OK
   except Exception as error:  # FR-16 CR-02/CR-03: self-contained failure, session JSONL survives for --resume
     print(f"ERROR: unexpected failure during this prompt ({type(error).__name__}: {error}). The session file is intact - continue with --resume.", file=sys.stderr)
-    report_process_cleanup(agent)
+    if cleanup: report_process_cleanup(agent)
     return EXIT_STOPPED
   if not jsonl_output and agent.final_text and renderer is None: print(agent.final_text)
-  report_process_cleanup(agent)
+  if cleanup: report_process_cleanup(agent)
   return stop_reason_to_exit_code(stop_reason)
 
 
@@ -266,18 +268,32 @@ def print_help(prompt_system) -> None:
 
 
 # FR-12: run the parsed prompt queue as sequential turns of ONE session; abort on the first failed step
+# RV-007: one event loop for the whole queue (the repl() pattern) - a per-step asyncio.run() closes the loop the cached SDK client is bound to
 def run_headless_queue(agent: Agent, cost_tracker: CostTracker, prompts: list[str], output_format: str) -> int:
   jsonl_output = output_format == "jsonl"
   total = len(prompts)
-  for index, prompt in enumerate(prompts, 1):
-    step = PromptStep(index=index, total=total, digest=hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:12])
-    agent.session.append(step)  # persisted like every event (FR-12)
-    if jsonl_output: print(step.to_jsonl(), flush=True)
-    else: print(f"[ {index} / {total} ] Prompt step (digest {step.digest})...")
-    exit_code = run_headless(agent, cost_tracker, prompt, output_format)
-    if exit_code != EXIT_OK:  # EC-26: remaining queue entries abandoned, completed turns stay persisted
-      print(f"Queue aborted at step {index} of {total} (exit code {exit_code}). Completed steps are persisted - continue with --resume.", file=sys.stderr)
-      return exit_code
+  loop = asyncio.new_event_loop()
+  asyncio.set_event_loop(loop)
+  try:
+    for index, prompt in enumerate(prompts, 1):
+      step = PromptStep(index=index, total=total, digest=hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:12])
+      agent.session.append(step)  # persisted like every event (FR-12)
+      if jsonl_output: print(step.to_jsonl(), flush=True)
+      else: print(f"[ {index} / {total} ] Prompt step (digest {step.digest})...")
+      exit_code = run_headless(agent, cost_tracker, prompt, output_format, _loop=loop, cleanup=index == total)  # RV-008: background commands survive the steps
+      if exit_code != EXIT_OK:  # EC-26: remaining queue entries abandoned, completed turns stay persisted
+        report_process_cleanup(agent)  # the aborting step cleans up
+        print(f"Queue aborted at step {index} of {total} (exit code {exit_code}). Completed steps are persisted - continue with --resume.", file=sys.stderr)
+        return exit_code
+  finally:
+    pending = {task for task in asyncio.all_tasks(loop) if not task.done()}
+    for task in pending: task.cancel()
+    if pending:
+      with contextlib.suppress(Exception): loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
+    with contextlib.suppress(Exception): loop.run_until_complete(loop.shutdown_asyncgens())
+    with contextlib.suppress(Exception): loop.run_until_complete(loop.shutdown_default_executor())
+    loop.close()
+    asyncio.set_event_loop(None)
   return EXIT_OK
 
 

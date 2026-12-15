@@ -1,6 +1,9 @@
 """Prompt queue tests (LANAACPB-IP01 Category 9 TC-45..49, TP01-TC-12/13; SPEC FR-12)."""
+import asyncio
 import pytest
+import lana.cli as cli
 from lana.prompt_queue import PromptQueueError, parse_queue
+from lana.tools import ToolContext
 from tests.conftest import write_config_dir, write_prompt_system
 from tests.harness import LanaProc
 from tests.scripted_adapter import write_script
@@ -144,3 +147,65 @@ def test_tp01_tc12_nested_fences_verbatim_commentary_excluded(queue_workspace):
   assert user_messages[1] == prompt_two  # verbatim incl. inner 4/3-backtick fences (DD-10)
   session_text = (proc.session_files()[-1]).read_text(encoding="utf-8")
   assert "COMMENTARY-MARKER" not in session_text  # commentary never reaches the session (FR-12)
+
+
+# ------------------------------------------- unit: queue event loop and cleanup (RV-007, RV-008) ---------------------
+
+class StubSession:
+  def __init__(self): self.events = []
+  def append(self, event): self.events.append(event)
+
+
+class StubLana:
+  execution_policy = "manual"
+
+
+class StubApp:
+  lana = StubLana()
+  show_thinking = False
+
+
+class StubAgent:
+  def __init__(self, workspace):
+    self.session = StubSession()
+    self.app = StubApp()
+    self.final_text = ""
+    self.prompt_system = None
+    self.tool_context = ToolContext(workspace=workspace)
+
+
+# RV-007: every step of a queue runs on the same event loop, and the loop is closed after the queue
+def test_queue_runs_every_step_on_one_loop(monkeypatch, tmp_path):
+  loops = []
+  def fake_run_one_prompt(agent, renderer, text, jsonl_output, *, _loop=None):
+    async def record(): loops.append(asyncio.get_running_loop())
+    if _loop is None: asyncio.run(record())
+    else: _loop.run_until_complete(record())
+    return None
+  monkeypatch.setattr(cli, "run_one_prompt", fake_run_one_prompt)
+  assert cli.run_headless_queue(StubAgent(tmp_path), None, ["one", "two", "three"], "text") == cli.EXIT_OK
+  assert len(loops) == 3
+  assert loops[0] is loops[1] is loops[2]  # one loop for all steps
+  assert loops[0].is_closed()  # closed after the queue
+
+
+# RV-008: process cleanup runs once after the last step, not once per step
+def test_queue_cleans_up_once(monkeypatch, tmp_path):
+  calls = []
+  monkeypatch.setattr(cli, "report_process_cleanup", lambda agent: calls.append(1))
+  monkeypatch.setattr(cli, "run_one_prompt", lambda *args, **kwargs: None)
+  assert cli.run_headless_queue(StubAgent(tmp_path), None, ["one", "two", "three"], "text") == cli.EXIT_OK
+  assert len(calls) == 1
+
+
+# RV-008: an aborted queue cleans up once, after the aborting step
+def test_aborted_queue_cleans_up_once(monkeypatch, tmp_path):
+  calls, steps = [], []
+  def fake_run_one_prompt(agent, renderer, text, jsonl_output, *, _loop=None):
+    steps.append(text)
+    return "provider_error" if text == "two" else None
+  monkeypatch.setattr(cli, "report_process_cleanup", lambda agent: calls.append(1))
+  monkeypatch.setattr(cli, "run_one_prompt", fake_run_one_prompt)
+  assert cli.run_headless_queue(StubAgent(tmp_path), None, ["one", "two", "three"], "text") == cli.EXIT_PROVIDER
+  assert steps == ["one", "two"]  # the third step never runs (EC-26)
+  assert len(calls) == 1
