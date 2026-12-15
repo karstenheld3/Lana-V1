@@ -7,6 +7,29 @@ DEFAULT_BLOCKING_TIMEOUT_SECONDS = 600
 MAX_STATUS_WAIT_SECONDS = 60  # FR-16 BL-03: the bound the command_status description promises
 TERMINATE_WAIT_SECONDS = 3
 
+# LANAAUDIT RV-008: a Windows Job Object ends the whole tree, including grandchildren whose parent already exited
+if os.name == "nt":
+  import ctypes, ctypes.wintypes
+  kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+  JOB_OBJECT_EXTENDED_LIMIT_INFORMATION_CLASS = 9
+  JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
+
+  class IO_COUNTERS(ctypes.Structure):
+    _fields_ = [("ReadOperationCount", ctypes.c_ulonglong), ("WriteOperationCount", ctypes.c_ulonglong),
+                ("OtherOperationCount", ctypes.c_ulonglong), ("ReadTransferCount", ctypes.c_ulonglong),
+                ("WriteTransferCount", ctypes.c_ulonglong), ("OtherTransferCount", ctypes.c_ulonglong)]
+
+  class JOBOBJECT_BASIC_LIMIT_INFORMATION(ctypes.Structure):
+    _fields_ = [("PerProcessUserTimeLimit", ctypes.c_longlong), ("PerJobUserTimeLimit", ctypes.c_longlong),
+                ("LimitFlags", ctypes.c_uint32), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", ctypes.c_uint32),
+                ("Affinity", ctypes.c_size_t), ("PriorityClass", ctypes.c_uint32), ("SchedulingClass", ctypes.c_uint32)]
+
+  class JOBOBJECT_EXTENDED_LIMIT_INFORMATION(ctypes.Structure):
+    _fields_ = [("BasicLimitInformation", JOBOBJECT_BASIC_LIMIT_INFORMATION), ("IoInfo", IO_COUNTERS),
+                ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
+                ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
 
 @dataclass
 class BackgroundProcess:
@@ -16,6 +39,7 @@ class BackgroundProcess:
   output_lines: list[str] = field(default_factory=list)
   done: bool = False
   exit_code: int | None = None
+  job_handle: int | None = None  # LANAAUDIT RV-008: Windows job that owns the whole process tree
 
   def output_text(self) -> str:
     return "\n".join(self.output_lines)
@@ -28,21 +52,37 @@ def drain_output(process: BackgroundProcess) -> None:
   process.done = True
 
 
-def start_process(command_line: str, cwd: str) -> subprocess.Popen:
+def create_kill_on_close_job() -> int | None:
+  if os.name != "nt": return None
+  job = kernel32.CreateJobObjectW(None, None)
+  if not job: return None
+  info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
+  info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+  if kernel32.SetInformationJobObject(job, JOB_OBJECT_EXTENDED_LIMIT_INFORMATION_CLASS, ctypes.byref(info), ctypes.sizeof(info)): return job
+  kernel32.CloseHandle(job)
+  return None
+
+
+def start_process(command_line: str, cwd: str) -> tuple[subprocess.Popen, int | None]:
   environment = dict(os.environ, PAGER="cat")  # commands run with PAGER=cat (run_command description)
-  return subprocess.Popen(["pwsh", "-NoProfile", "-Command", command_line], cwd=cwd, env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+  job = create_kill_on_close_job()  # LANAAUDIT RV-008: exists before the child can start anything
+  popen = subprocess.Popen(["pwsh", "-NoProfile", "-Command", command_line], cwd=cwd, env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+  if job and not kernel32.AssignProcessToJobObject(job, int(popen._handle)):  # immediate: existing children are never adopted
+    kernel32.CloseHandle(job)
+    job = None
+  return popen, job
 
 
 def execute_run_command(args: dict, context: ToolContext) -> str:
   command_line = args["CommandLine"]
   cwd = args.get("Cwd") or str(context.workspace)
   try:
-    popen = start_process(command_line, cwd)
+    popen, job = start_process(command_line, cwd)
   except FileNotFoundError:
     raise ToolError("Cannot start 'pwsh' - PowerShell 7 is required on PATH.") from None
   except OSError as error:
     raise ToolError(f"Cannot run command: {error}") from None
-  process = BackgroundProcess(command_id=f"cmd_{uuid.uuid4().hex[:8]}", command_line=command_line, popen=popen)
+  process = BackgroundProcess(command_id=f"cmd_{uuid.uuid4().hex[:8]}", command_line=command_line, popen=popen, job_handle=job)
   reader = threading.Thread(target=drain_output, args=(process,), daemon=True)
   reader.start()
   context.foreground_process = process  # FR-16 BL-02: cancellation/exit can terminate the live foreground child
@@ -90,11 +130,18 @@ def terminate_tool_processes(context, include_background: bool = True) -> tuple[
   if include_background: candidates.extend(context.background_processes.values())
   terminated, survivors = [], []
   for process in candidates:
-    if process.popen.poll() is not None: continue  # already finished
+    finished = process.popen.poll() is not None
+    if finished and process.job_handle is None: continue  # already finished, nothing to end
     label = f"{process.command_id} ({process.command_line[:60]})"
     try:
-      process.popen.terminate()
-      process.popen.wait(timeout=TERMINATE_WAIT_SECONDS)
+      if process.job_handle is not None:  # LANAAUDIT RV-008: whole tree, including orphaned grandchildren
+        kernel32.TerminateJobObject(process.job_handle, 1)
+        process.popen.wait(timeout=TERMINATE_WAIT_SECONDS)
+        kernel32.CloseHandle(process.job_handle)
+        process.job_handle = None
+      else:
+        process.popen.terminate()
+        process.popen.wait(timeout=TERMINATE_WAIT_SECONDS)
       terminated.append(label)
     except Exception:
       survivors.append(label)

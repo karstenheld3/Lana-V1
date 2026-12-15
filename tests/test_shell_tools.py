@@ -1,7 +1,8 @@
 """TK-013: run_command and command_status executors (IS-09)."""
+import ctypes, ctypes.wintypes, os, subprocess, time
 import pytest
 from lana.tools import ToolContext, ToolError
-from lana.tools.shell_tools import execute_command_status, execute_run_command
+from lana.tools.shell_tools import execute_command_status, execute_run_command, terminate_tool_processes
 
 
 @pytest.fixture
@@ -51,3 +52,74 @@ def test_command_status_output_character_count(context):
   status = execute_command_status({"CommandId": command_id, "OutputCharacterCount": 50, "WaitDurationSeconds": 5}, context)
   output_part = status.split("Output:\n", 1)[1]
   assert len(output_part) <= 50
+
+
+# ------------------------------------------- process-tree termination (RV-008) --------------------------------------
+
+WINDOWS_ONLY = pytest.mark.skipif(os.name != "nt", reason="Windows process trees")
+GRANDCHILD = "$p = Start-Process pwsh -ArgumentList '-NoProfile','-Command','Start-Sleep 60' -PassThru; Write-Output $p.Id"
+STILL_ACTIVE = 259
+PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+kernel32 = ctypes.WinDLL("kernel32", use_last_error=True) if os.name == "nt" else None
+
+
+def process_alive(pid: int) -> bool:
+  handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+  if not handle: return False
+  try:
+    code = ctypes.wintypes.DWORD()
+    return bool(kernel32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == STILL_ACTIVE
+  finally:
+    kernel32.CloseHandle(handle)
+
+
+def wait_gone(pids: list[int], timeout: float = 10.0) -> bool:
+  deadline = time.monotonic() + timeout
+  while time.monotonic() < deadline:
+    if not any(process_alive(pid) for pid in pids): return True
+    time.sleep(0.1)
+  return False
+
+
+def kill_tree(pid: int) -> None:
+  subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
+
+
+def wait_for_pid(process, timeout: float = 15.0) -> int:
+  deadline = time.monotonic() + timeout
+  while time.monotonic() < deadline:
+    for line in process.output_text().splitlines():
+      if line.strip().isdigit(): return int(line.strip())
+    time.sleep(0.1)
+  raise AssertionError(f"no grandchild PID in output: {process.output_text()!r}")
+
+
+# RV-008: terminate_tool_processes ends the pwsh child and the process it started
+@WINDOWS_ONLY
+def test_terminate_ends_grandchild(context):
+  execute_run_command({"CommandLine": f"{GRANDCHILD}; Start-Sleep 60", "Blocking": False, "WaitMsBeforeAsync": 5000}, context)
+  process = next(iter(context.background_processes.values()))
+  child_pid, grandchild_pid = process.popen.pid, wait_for_pid(process)
+  try:
+    terminated, survivors = terminate_tool_processes(context)
+    assert len(terminated) == 1 and survivors == []  # reporting unchanged
+    assert wait_gone([child_pid, grandchild_pid], 10), f"still alive, survivors={survivors}"
+  finally:
+    kill_tree(child_pid)
+    kill_tree(grandchild_pid)
+
+
+# RV-008: a grandchild whose parent already exited is still ended
+@WINDOWS_ONLY
+def test_terminate_ends_orphaned_grandchild(context):
+  execute_run_command({"CommandLine": f"{GRANDCHILD}; Start-Sleep 2", "Blocking": False, "WaitMsBeforeAsync": 1000}, context)
+  process = next(iter(context.background_processes.values()))
+  grandchild_pid = wait_for_pid(process)
+  try:
+    process.popen.wait(timeout=10)  # the direct child exits, the grandchild is re-parented
+    _, survivors = terminate_tool_processes(context)
+    assert survivors == []
+    assert wait_gone([grandchild_pid], 10), f"orphan survived, survivors={survivors}"
+  finally:
+    kill_tree(process.popen.pid)
+    kill_tree(grandchild_pid)
