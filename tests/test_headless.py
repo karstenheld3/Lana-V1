@@ -1,7 +1,9 @@
 """TK-024: headless mode, exit codes, non-terminal fallback (IP01 TC-50..52, TC-55; FR-14)."""
 import json
 import re
+import sys
 import pytest
+from lana.cli import EXIT_OK, repl
 from lana.events import from_jsonl
 from tests.conftest import write_config_dir, write_prompt_system
 from tests.harness import LanaProc
@@ -138,3 +140,16 @@ def test_tc55_piped_stdin_help(cli_workspace):
   result = proc.run_piped("/help\n/exit\n")
   assert result.returncode == 0, result.stderr
   assert "/prime: Prime" in result.stdout and "Built-ins:" in result.stdout
+
+
+# LANAAUDIT RV-017: a piped stdout has no console buffer - the REPL must fall back to plain input
+def test_repl_falls_back_when_stdout_is_piped(agent_factory, monkeypatch):
+  agent = agent_factory([{"text": "unused"}])
+  monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+  monkeypatch.setattr(sys.stdout, "isatty", lambda: False, raising=False)
+
+  def raise_eof(prompt=""):
+    raise EOFError()
+
+  monkeypatch.setattr("builtins.input", raise_eof)
+  assert repl(agent, agent.cost_tracker, agent.prompt_system) == EXIT_OK

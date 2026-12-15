@@ -289,7 +289,7 @@ def report_process_cleanup(agent: Agent) -> None:
 
 def repl(agent: Agent, cost_tracker: CostTracker, prompt_system) -> int:
   renderer = Renderer(cost_tracker=cost_tracker, policy=agent.app.lana.execution_policy, show_thinking=agent.app.show_thinking)
-  prompt_session = PromptSession() if sys.stdin.isatty() else None  # terminal-dependent input only on a real terminal (FR-14)
+  prompt_session = PromptSession() if sys.stdin.isatty() and sys.stdout.isatty() else None  # prompt_toolkit needs a console output buffer too (piped stdout -> plain input)
   loop = asyncio.new_event_loop()  # one loop for the entire REPL session; CTRL+C cancels per-turn tasks without shutdown_asyncgens() block
   asyncio.set_event_loop(loop)
   try:
